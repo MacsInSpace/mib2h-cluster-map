@@ -185,6 +185,8 @@ build_java() {
   # The package's own Java features: ClusterMapStart.jar starts them from one
   # stock Android Auto class (as stock otherwise).
   "$ROOT/java/start/build.sh" "$ROOT/build"
+  # ClusterMapSpeed.jar: the speed badge's speed, limit and knob placement.
+  "$ROOT/java/speedbadge/build.sh" "$ROOT/build"
   # ClusterMapAaTouch.jar: the Android Auto touchpad cursor.
   "$ROOT/java/aatouch/build.sh" "$ROOT/build"
   # ClusterMapSoftkeys.jar: the soft keys around the knob as a D-pad.
@@ -241,6 +243,11 @@ build_java() {
         { echo "REJECTED: tests/${t}_logic_test.sh failed"; exit 1; } ) > "$TL/$t.log" 2>&1 &
     tpid+=($!); tname+=("$t")
   done
+  # The speed badge's limit (sign types, the current sign, units, camera
+  # first, all subscriptions let go) against stand-ins of the DSI classes.
+  ( LC_ALL=C "$ROOT/tests/speedbadge_logic_test.sh" "$ROOT/build/ClusterMapSpeed.jar" ||
+      { echo "REJECTED: tests/speedbadge_logic_test.sh failed"; exit 1; } ) > "$TL/speedbadge.log" 2>&1 &
+  tpid+=($!); tname+=(speedbadge)
   # The touchpad cursor's input, look and announcement against stand-ins of
   # the stock classes. It writes the look's files in /tmp, which no other
   # check uses.
@@ -280,7 +287,7 @@ package() {
   wc -c < "$ROOT/tools/nvprobe/clip_800x480.h264" | tr -d ' ' > "$D/hwcheck/clip_800x480.size"
   mkdir -p "$D/carplay"
   cp "$ROOT/build/libcarplay_cluster.so" "$ROOT/build/carplay_cover" "$ROOT/carplay/carplay_cluster.sh" "$D/carplay/"
-  cp "$ROOT/build/ClusterMapWheelZoom.jar" "$ROOT/build/ClusterMapNavAsiaZoom.jar" "$ROOT/build/ClusterMapVWWheelZoom.jar" "$ROOT/build/ClusterMapGfxKeep.jar" "$ROOT/build/ClusterMapStart.jar" "$ROOT/build/ClusterMapAaTouch.jar" "$ROOT/build/ClusterMapSoftkeys.jar" "$ROOT/build/AAcoverart_hook.jar" "$ROOT/build/VCViewSwitch.jar" "$ROOT/build/A3JavaBootstrap.jar" "$D/carplay/"
+  cp "$ROOT/build/ClusterMapWheelZoom.jar" "$ROOT/build/ClusterMapNavAsiaZoom.jar" "$ROOT/build/ClusterMapVWWheelZoom.jar" "$ROOT/build/ClusterMapGfxKeep.jar" "$ROOT/build/ClusterMapStart.jar" "$ROOT/build/ClusterMapSpeed.jar" "$ROOT/build/ClusterMapAaTouch.jar" "$ROOT/build/ClusterMapSoftkeys.jar" "$ROOT/build/AAcoverart_hook.jar" "$ROOT/build/VCViewSwitch.jar" "$ROOT/build/A3JavaBootstrap.jar" "$D/carplay/"
   cp "$ROOT/thirdparty/mhi2_altscreen_carplay/LICENSE" "$D/carplay/mhi2_altscreen_carplay.LICENSE"
   # The install scripts treat their own folder as the package root.
   cp "$ROOT"/scripts/enable_hook.sh "$ROOT"/scripts/disable_hook.sh "$ROOT"/scripts/collect_logs.sh \
@@ -353,12 +360,18 @@ package() {
   cc -O1 -I "$ROOT/src" -DFC_YIELD_TEST "$ROOT/tests/fc_yield_test.c" "$ROOT/src/fc_yield.c" -o "$ROOT/build/fc_yield_test" &&
      "$ROOT/build/fc_yield_test" >/dev/null || { echo "REJECTED: tests/fc_yield_test.c failed"; exit 1; }
   bash "$ROOT/tests/carplay_cover_test.sh" >/dev/null 2>&1 || { echo "REJECTED: tests/carplay_cover_test.sh failed"; exit 1; }
+  # The speed badge's player side (player/badge.h): the state line, red over
+  # the limit, the settings and the place. It writes ./gal_dualscreen.conf,
+  # so it runs in a folder of its own.
+  c++ -std=c++11 -O1 "$ROOT/tests/speed_badge_test.cc" -o "$ROOT/build/speed_badge_test" &&
+     ( T=$(mktemp -d) && cd "$T" && "$ROOT/build/speed_badge_test" >/dev/null; r=$?; rm -rf "$T"; exit $r ) ||
+     { echo "REJECTED: tests/speed_badge_test.cc failed"; exit 1; }
   # The cockpit picture's brightness for the touchpad cursor (player/picture.h).
   c++ -std=c++11 -O1 "$ROOT/tests/cursor_picture_test.cc" -o "$ROOT/build/cursor_picture_test" &&
      "$ROOT/build/cursor_picture_test" >/dev/null || { echo "REJECTED: tests/cursor_picture_test.cc failed"; exit 1; }
   bad=$(perl -ne 'if (/\r|[^\x00-\x7F]/) { print "$ARGV\n"; close ARGV }' "$D"/*.sh "$D"/scripts/*.sh "$D"/GEM/*.sh "$D"/final/*.sh "$D"/carplay/*.sh "$S"/Custom/GreenMenu/*.esd "$D"/gal_dualscreen.conf | sort -u)
   [ -z "$bad" ] || { echo "REJECTED: CR or non-ASCII in: $bad"; exit 1; }
-  (cd "$D" && shasum -a 256 libgal_hook.so stream-player profile_check hwcheck/nvprobe hwcheck/clip_800x480.h264 profiles.conf lib/libdmdt_flush.so carplay/libcarplay_cluster.so carplay/carplay_cover carplay/ClusterMapWheelZoom.jar carplay/ClusterMapNavAsiaZoom.jar carplay/ClusterMapVWWheelZoom.jar carplay/ClusterMapGfxKeep.jar carplay/ClusterMapStart.jar carplay/ClusterMapAaTouch.jar carplay/ClusterMapSoftkeys.jar carplay/AAcoverart_hook.jar carplay/VCViewSwitch.jar carplay/A3JavaBootstrap.jar > SHA256SUMS.txt)
+  (cd "$D" && shasum -a 256 libgal_hook.so stream-player profile_check hwcheck/nvprobe hwcheck/clip_800x480.h264 profiles.conf lib/libdmdt_flush.so carplay/libcarplay_cluster.so carplay/carplay_cover carplay/ClusterMapWheelZoom.jar carplay/ClusterMapNavAsiaZoom.jar carplay/ClusterMapVWWheelZoom.jar carplay/ClusterMapGfxKeep.jar carplay/ClusterMapStart.jar carplay/ClusterMapSpeed.jar carplay/ClusterMapAaTouch.jar carplay/ClusterMapSoftkeys.jar carplay/AAcoverart_hook.jar carplay/VCViewSwitch.jar carplay/A3JavaBootstrap.jar > SHA256SUMS.txt)
   python3 "$ROOT/tools/make_metainfo.py" "$S" "${RELEASE_VERSION:-$BUILD_ID}"
   VER=${RELEASE_VERSION:-$BUILD_ID}
   # The zip goes beside sdcard/, not into it: sdcard/ is what owners copy.
