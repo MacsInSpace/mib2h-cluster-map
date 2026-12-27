@@ -5,8 +5,8 @@ already work in the toolbox or over SSH.
 
 | Route | Needs | Tested on a car |
 |---|---|---|
-| 1. Software update from the SD card | Nothing | Pending |
-| 2. Green menu screen | The ClusterMap screen, which route 1 adds, or the [MQB Coding MIB2 Toolbox](https://github.com/jilleb/mib2-toolbox) | Pending |
+| 1. Software update from the SD card | Nothing | Yes |
+| 2. Green menu screen | The ClusterMap screen, which route 1 adds, or the [MQB Coding MIB2 Toolbox](https://github.com/jilleb/mib2-toolbox) | Yes |
 | 3. SSH | The toolbox's SSH service | Yes |
 
 Before you start: park, keep the engine running or a charger connected, and
@@ -20,6 +20,17 @@ screen does not look like the description, stop and ask in an issue.
 way back into the unit if the centre screen ever fails to start.
 
 ## The SD card
+
+**If the unit does not see the card, or the update stops, check these first:**
+
+- [ ] You downloaded `mib-cluster-map_v....zip` from the
+      [latest release](https://github.com/mib2h/mib2h-cluster-map/releases/latest),
+      not "Source code".
+- [ ] The zip is unpacked, and `metainfo2.txt` is at the top of the card, not
+      inside another folder.
+- [ ] The card's lock switch is off: the installer writes to the card.
+- [ ] The card is FAT32, in slot 1, and slot 2 is empty.
+- [ ] Still nothing? Try another card.
 
 1. Format a 2 to 32 GB card as FAT32. This erases it.
    - Windows: right-click the card > `Format` > `FAT32`.
@@ -54,7 +65,7 @@ way back into the unit if the centre screen ever fails to start.
 **Autorun (on by default):** `Swdlautorun.txt`, at the top of the card, makes
 units that honour it start this update by themselves when the card goes in
 (the trigger M.I.B. uses; a Golf started it straight away, Audi untested).
-The update renames the file to `_Swdlautorun.txt` when it finishes, so it
+The installer renames the file to `_Swdlautorun.txt` as its first step, so it
 does not start again after the restart; installing on a second car means
 renaming it back first. If nothing happens within two minutes, the unit does
 not honour it: use the menu above. To keep the card from ever starting on
