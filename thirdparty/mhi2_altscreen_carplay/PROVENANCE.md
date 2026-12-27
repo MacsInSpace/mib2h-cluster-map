@@ -36,7 +36,9 @@ All marked `mib-cluster-map` in `libaltscreen111_gen2.c`:
   (`ClusterMapWheelZoom.jar`, loopback UDP 19822, `MZ01` and a signed count)
   become `changeMapZoomLevel` commands for the cluster display while the
   stream is up, as aberbic/Audi-MHI2-Virtual-Cockpit-Altscreen-CarPlay-AndroidAuto
-  (GPL-3.0) does on MU1438. See docs/CarPlay.md.
+  (GPL-3.0) does on MU1438. See docs/CarPlay.md. While the player's picture
+  zoom is on (`/tmp/clustermap-picture-zoom`, player/zoom.h) the steps go to
+  the player on port 19823 instead.
 - Hide the iPhone's route from the car (`modes_without_phone_route`, marker
   file `carplay_hide_nav`, installer: `CLUSTERMAP_CARPLAY_HIDE_NAV=1`), off by
   default: the stock library gets a copy of `modesChanged` in which nobody

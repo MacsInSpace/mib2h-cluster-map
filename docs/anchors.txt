@@ -69,6 +69,7 @@ np-two-apps
 np-waze-day
 older-firmware
 other-units
+picture-zoom
 primary-dpi
 radio-tab
 rear-camera

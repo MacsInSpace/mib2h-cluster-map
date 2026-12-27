@@ -868,6 +868,27 @@ media title (green menu `ClusterMapWheelKeys`, `ClusterMapTelKey`,
 </details>
 
 <details>
+<summary><code>CLUSTERMAP_CARPLAY_PICTURE_ZOOM</code>: the roller enlarges the picture, for Waze (shipped: off)</summary>
+
+Waze ignores the zoom command CarPlay sends it. With `1`, and the
+steering-wheel zoom above installed, the roller enlarges the picture on the
+cockpit instead, in 8 steps up to about twice the size. It is like zooming
+into a photo: no new detail, what is near the edges (the turn card too) moves
+out of view, and it never shows more than the normal picture. While it is on,
+Apple Maps and Google Maps are zoomed this way too.
+`CLUSTERMAP_CARPLAY_FRAME_SCALE=130` keeps it sharper. Not with Audi's
+hardware decoder drawing straight to the cockpit: there the roller asks the
+iPhone as before. Not car-tested yet.
+
+`CLUSTERMAP_CARPLAY_PICTURE_ZOOM_CENTER` (shipped: `50,60`) is the point that
+stays put, in percent of the picture from its left and top edges. Set it on
+the car's arrow.
+
+`/tmp/stream-player-carplay.log` says `picture zoom: on`, then each level.
+
+</details>
+
+<details>
 <summary><code>CLUSTERMAP_CARPLAY_WHEEL_ZOOM_ID</code>: roller id (Chinese A6/A7, shipped: 82137)</summary>
 
 Chinese A6/A7 C7.5 (`K1006_2`) only. Change it only if
