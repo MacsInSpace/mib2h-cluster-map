@@ -272,6 +272,12 @@ trap - 0 1 2 15
 # carry the same classes, and no later uninstall would find them.
 if [ -r "$CARD_ROOT/lsd_jar.sh" ]; then
     echo
+    # The owner's own arrows jar that ours stood in for: back first, so the
+    # restore below loads that one.
+    if [ -f /mnt/app/eso/hmi/lsd/.aacluster_tbt_own.jar ] && [ -f /mnt/app/eso/hmi/lsd/.aacluster_tbt_added ]; then
+        sh "$CARD_ROOT/turn_by_turn.sh" uninstall || \
+            echo "WARNING: could not put your own turn-by-turn jar back." >&2
+    fi
     if [ "${1:-}" != "--keep-jar-removed" ] && [ -f /mnt/app/eso/hmi/lsd/.aacluster_tbt_removed ]; then
         sh "$CARD_ROOT/turn_by_turn.sh" restore || \
             echo "WARNING: could not restore the turn-by-turn jar line; lsd.sh is unchanged." >&2
@@ -293,6 +299,18 @@ if [ -r "$CARD_ROOT/lsd_jar.sh" ]; then
             echo "WARNING: could not remove the NavActiveIgnore line; lsd.sh is unchanged." >&2
         fi
     fi
+    # Only the jar file went in, behind a line that was already there (#24):
+    # take the file out and leave the line, as before the install (#318).
+    if [ -f /mnt/app/eso/hmi/lsd/.aacluster_navignore_jar_added ] && [ "${NAV_KEPT:-0}" -eq 0 ]; then
+        mount -uw /mnt/app 2>/dev/null || :
+        if rm -f /mnt/app/eso/hmi/lsd/jars/NavActiveIgnore.jar; then
+            rm -f /mnt/app/eso/hmi/lsd/.aacluster_navignore_jar_added
+            echo "Removed the NavActiveIgnore.jar the installer had put behind the existing line."
+        else
+            echo "WARNING: could not remove the NavActiveIgnore.jar the installer had added." >&2
+        fi
+        mount -ur /mnt/app 2>/dev/null || :
+    fi
     # The owner's own NavActiveIgnore.jar that an install replaced (on Audi
     # the toolbox's VW build, swapped for the Audi build, #155): lsd_jar.sh
     # kept it beside the jar; put it back.
@@ -310,7 +328,7 @@ if [ -r "$CARD_ROOT/lsd_jar.sh" ]; then
     # CLUSTERMAP_TURN_INFO), and so does the CarPlay map's steering-wheel
     # zoom (ClusterMapWheelZoom.jar, ClusterMapNavAsiaZoom.jar on K1006_2),
     # but only the ones the installer added.
-    for EXTRA in music:VCAndroidAutoMusic.jar turns:VCAndroidAutoTurns.jar wheelzoom:ClusterMapWheelZoom.jar navasiazoom:ClusterMapNavAsiaZoom.jar gfxkeep:ClusterMapGfxKeep.jar aacover:AAcoverart_hook.jar vcviewsync:VCViewSwitch.jar a3java:A3JavaBootstrap.jar; do
+    for EXTRA in music:VCAndroidAutoMusic.jar turns:VCAndroidAutoTurns.jar wheelzoom:ClusterMapWheelZoom.jar navasiazoom:ClusterMapNavAsiaZoom.jar vwwheelzoom:ClusterMapVWWheelZoom.jar gfxkeep:ClusterMapGfxKeep.jar speed:ClusterMapSpeed.jar touch:ClusterMapAaTouch.jar softkeys:ClusterMapSoftkeys.jar start:ClusterMapStart.jar aacover:AAcoverart_hook.jar vcviewsync:VCViewSwitch.jar a3java:A3JavaBootstrap.jar; do
         EXTRA_MARKER=/mnt/app/eso/hmi/lsd/.aacluster_${EXTRA%%:*}_added
         EXTRA_JAR=${EXTRA#*:}
         if [ ! -f "$EXTRA_MARKER" ]; then
@@ -319,6 +337,10 @@ if [ -r "$CARD_ROOT/lsd_jar.sh" ]; then
         if sh "$CARD_ROOT/lsd_jar.sh" remove $EXTRA_JAR; then
             mount -uw /mnt/app 2>/dev/null && {
                 rm -f "$EXTRA_MARKER"
+                case "$EXTRA_JAR" in
+                    ClusterMapSpeed.jar|ClusterMapAaTouch.jar|ClusterMapSoftkeys.jar|ClusterMapStart.jar)
+                        rm -f /mnt/app/eso/hmi/lsd/jars/$EXTRA_JAR /mnt/app/eso/hmi/lsd/jars_off/$EXTRA_JAR ;;
+                esac
                 mount -ur /mnt/app 2>/dev/null || true
             }
             echo "Removed $EXTRA_JAR, which the installer had added."

@@ -26,6 +26,9 @@ PLAYER_START=0
 CURRENT_DIR=`dirname "$0"`
 CARD_SD=`cat "$CURRENT_DIR/carplay_sd_root" 2>/dev/null`
 LIVE_LOGS=`sed -n 's/^CLUSTERMAP_LIVE_LOGS=\([01]\)[ 	]*$/\1/p' "$CURRENT_DIR/gal_dualscreen.conf" 2>/dev/null | tail -1`
+# CarPlay's cover art for the cockpit's media page (carplay/cover); optional.
+COVER=/mnt/app/eso/lib/gal_dualscreen/carplay_cover
+COVER_PID=
 
 log() { echo "carplay_cluster $*"; }
 
@@ -57,6 +60,7 @@ stop_player() {
 }
 
 cleanup() {
+    [ -n "$COVER_PID" ] && kill -TERM "$COVER_PID" 2>/dev/null
     stop_player "supervisor exit"
     # The iPhone has just been unplugged: write down who is still running, so a
     # mm-ipod that did not exit (and then blocks the next CarPlay connection)
@@ -104,6 +108,10 @@ log "started for dio_manager $OWNER"
 # Snapshots of the previous unplug: not this one's, so they go first.
 rm -f /tmp/clustermap-pidin-exit.txt /tmp/clustermap-pidin-after.txt 2>/dev/null
 sync_live_logs
+if [ -x "$COVER" ]; then
+    "$COVER" "$OWNER" &
+    COVER_PID=$!
+fi
 FAILS=0
 RETRY_AT=0
 while kill -0 "$OWNER" 2>/dev/null; do

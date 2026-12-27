@@ -666,7 +666,9 @@ static void apply_video_config_insets(void *vconf, const gal_secondary_config *c
         }
     }
 
-    if (hd_mode && payload_len > 15u) {
+    /* A full UiConfig cannot fit in GAL's 15-byte inline string. Use the
+     * existing serialized discovery path for long overrides at 800x480 too. */
+    if (payload_len > 15u) {
         g_ui_config_deferred_to_wire = 1;
         gal_hook_logf("event=video.insets result=deferred_to_wire tag=%s top=%u bottom=%u left=%u right=%u ui_theme=%u len=%zu",
                       context_tag, top, bottom, left, right, ui_theme, payload_len);
@@ -1768,6 +1770,17 @@ void _ZN11InputSource16addDiscoveryInfoEP24ServiceDiscoveryResponse(
         return;
     }
     input_service = (void *)(uintptr_t)load_u32(service, 0x30u);
+    if (input_service != NULL) {
+        /* How many touchscreens and touchpads the phone is told of (the sizes
+         * of the message's repeated fields 2 and 3, as this function in
+         * libautoreceiver.so fills them). Without a touchscreen here
+         * InputSource::reportTouch drops every touch (return -20). */
+        unsigned screens = load_u32(input_service, 0x3cu), pads = load_u32(input_service, 0x4cu);
+        if (screens <= 4u && pads <= 4u)
+            gal_hook_logf("event=discovery.input_touch touchscreens=%u touchpads=%u", screens, pads);
+        else
+            gal_hook_log("event=discovery.input_touch result=skipped reason=unknown_layout");
+    }
     set_input_service_display_id(input_service);
 }
 
@@ -1971,6 +1984,7 @@ static struct timespec g_last_ack_rx_time;
 static struct timespec g_last_real_ack_rx_time;
 static struct timespec g_last_frame_rx_time;
 static void view_switch_poll(void);
+static void idr_request_poll(void);
 
 static void on_frames_rendered(unsigned count)
 {
@@ -1990,8 +2004,8 @@ static void *ack_poll_thread(void *arg)
     (void)arg;
     gal_hook_log("event=ack.thread result=started");
     while (g_ack_thread_running) {
-        /* Views (#183, #253): /tmp/gal_view is read here, every 20 ms, not
-         * on the inbound path, which runs for every phone message. */
+        /* Views (#183, #253): also polled in routeMessage, which is the only
+         * poll when focus control is on (this thread is not started then). */
         if (gal_hook_views_enabled()) view_switch_poll();
         vc_stream_out_poll_ack(on_frames_rendered);
         if (++tick_counter >= 25) { /* 25 * 20ms = 500ms */
@@ -2706,6 +2720,15 @@ void _ZN13MessageRouter12routeMessageEhRK10shared_ptrI8IoBufferE(
     unsigned long count;
 
     input_inject_poll(router);
+    /* Views (#183, #253): /tmp/gal_view is polled here as well as on the ACK
+     * thread. With focus control on (the default) the ACK thread is never
+     * started, so this is the only poll that runs there. v1.2.21 polled only
+     * on the ACK thread and the view button did nothing (Kash, 2026-12-14).
+     * Guard 17 keeps this call. */
+    if (gal_hook_views_enabled()) view_switch_poll();
+    /* The player's keyframe request (GAL_PLAYER_NVSS_SURVIVE), on gal's own
+     * reader thread like every other focus write. */
+    idr_request_poll();
 
     (void)resolve_symbol("_ZN13MessageRouter12routeMessageEhRK10shared_ptrI8IoBufferE",
                          (void **)&g_route_message);
@@ -3018,7 +3041,8 @@ static queue_outgoing_fn g_queue_outgoing;
 /*
  * MessageRouter::queueOutgoing(this, channel, data, len)
  *
- * Only for the older receiver: Controller::sendServiceDiscoveryResponse
+ * For the older receiver or a UiConfig that does not fit inline:
+ * Controller::sendServiceDiscoveryResponse
  * serialises the response (marshallProto, message id 6) and hands it here
  * through the PLT (0x5cf48 in libautoreceiver_qnx.so.1), then frees its own
  * buffer -- queueOutgoing copies it into frames. So the rewritten copy is
@@ -3453,6 +3477,67 @@ int gal_video_send_ui_config(unsigned top, unsigned bottom, unsigned left,
     return 0;
 }
 
+/*
+ * GAL_PLAYER_NVSS_SURVIVE (#169): the player writes /tmp/gal_request_idr
+ * ("focus" or "ui") when the unit's decoder refused a keyframe and it is
+ * holding the last picture for the next one. "focus" writes the video focus
+ * grant again (the phone answers the grant at session start with a keyframe
+ * within ~125 ms, #232); "ui" re-sends the UiConfig the session already has.
+ * Only into a live session, only while the cockpit has the focus, at most
+ * once a second. Whether the phone answers mid-drive is what the logs show:
+ * the stream.idr line after this one.
+ */
+static void idr_request_poll(void)
+{
+    static pthread_mutex_t poll_mutex = PTHREAD_MUTEX_INITIALIZER;
+    static struct timespec last_check, last_sent;
+    struct timespec now;
+    char buf[16];
+    size_t n;
+    FILE *f;
+    long since_ms;
+    int focus;
+
+    if (pthread_mutex_trylock(&poll_mutex) != 0) return;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    if ((now.tv_sec - last_check.tv_sec) * 1000L + (now.tv_nsec - last_check.tv_nsec) / 1000000L < 20L)
+        goto done;
+    last_check = now;
+    if (access("/tmp/gal_request_idr", F_OK) != 0) goto done;
+    f = fopen("/tmp/gal_request_idr", "r");
+    if (f == NULL) goto done;
+    if (fgets(buf, sizeof buf, f) == NULL) buf[0] = 0;
+    fclose(f);
+    unlink("/tmp/gal_request_idr");
+    n = strlen(buf);
+    while (n > 0u && (buf[n - 1u] == '\n' || buf[n - 1u] == '\r' || buf[n - 1u] == ' ')) buf[--n] = 0;
+    focus = strcmp(buf, "ui") != 0;
+    since_ms = (now.tv_sec - last_sent.tv_sec) * 1000L + (now.tv_nsec - last_sent.tv_nsec) / 1000000L;
+    if (last_sent.tv_sec != 0 && since_ms < 1000L) {
+        gal_hook_logf("event=idr.request how=%s result=skipped reason=too_soon", focus ? "focus" : "ui");
+        goto done;
+    }
+    if (g_secondary_sink == NULL || g_secondary_focus_mode != 1) {
+        gal_hook_logf("event=idr.request how=%s result=skipped reason=no_focus mode=%d",
+                      focus ? "focus" : "ui", g_secondary_focus_mode);
+        goto done;
+    }
+    last_sent = now;
+    if (focus) {
+        int alive;
+        fc_write_lock();
+        alive = ack_session_alive(g_secondary_sink);
+        if (alive && g_set_video_focus != NULL) fc_write_focus(g_secondary_sink, 1, 0);
+        fc_write_unlock();
+        gal_hook_logf("event=idr.request how=focus result=%s", alive ? "sent" : "no_session");
+    } else {
+        int rc = gal_hook_resend_ui_config();
+        gal_hook_logf("event=idr.request how=ui result=%s", rc == 0 ? "sent" : "not_sent");
+    }
+done:
+    pthread_mutex_unlock(&poll_mutex);
+}
+
 /* Reads /tmp/gal_view with the views on; the file is removed once read. */
 static void view_switch_poll(void)
 {
@@ -3460,7 +3545,15 @@ static void view_switch_poll(void)
     size_t n;
     FILE *f;
 
+    static struct timespec last;
+    struct timespec now;
+
     if (pthread_mutex_trylock(&g_view_poll_mutex) != 0) return;
+    /* At most every 20 ms: routeMessage runs for every phone message. */
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    if ((now.tv_sec - last.tv_sec) * 1000L + (now.tv_nsec - last.tv_nsec) / 1000000L < 20L)
+        goto done;
+    last = now;
     if (access("/tmp/gal_view", F_OK) != 0) goto done;
     f = fopen("/tmp/gal_view", "r");
     if (f == NULL) goto done;

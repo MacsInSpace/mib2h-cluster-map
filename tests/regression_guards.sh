@@ -78,8 +78,10 @@ grep -q '^#CLUSTERMAP_VC_VIEW_SYNC=1$' config/gal_dualscreen.conf && ! grep -q '
     bad "config/gal_dualscreen.conf must ship CLUSTERMAP_VC_VIEW_SYNC commented out"
 [ "`grep '^train ' config/profiles.conf | grep ' aacover' | awk '{print $2}'`" = MHI2_ER_AU37x_P5089 ] ||
     bad "aacover is only for MHI2_ER_AU37x_P5089 until another car tests it"
-[ "`grep '^train ' config/profiles.conf | grep ' vcviewsync' | awk '{print $2}'`" = MHI2_ER_AU37x_P5089 ] ||
-    bad "vcviewsync is only for MHI2_ER_AU37x_P5089 until another car tests it"
+# vcviewsync: P5089 (car-tested) and P5098 (#99, owner 2026-12-22: same code
+# by fingerprint, opt-in test); any other train needs its own check first.
+[ "`grep '^train ' config/profiles.conf | grep ' vcviewsync' | awk '{print $2}' | tr '\n' ' '`" = "MHI2_ER_AU37x_P5089 MHI2_ER_AU43x_P5098 " ] ||
+    bad "vcviewsync is only for P5089 and P5098 (#99) until another train is checked"
 grep -q '^PREPEND_JARS=${LSD_JAR_TEST_PREPEND:-A3JavaBootstrap.jar}$' scripts/lsd_jar.sh ||
     bad "only the shared A3 bootstrap may edit an AU37x lsd.sh"
 grep -q 'AAcoverart_hook.jar' build_local.sh || bad "build_local.sh does not pack AAcoverart_hook.jar"
@@ -173,10 +175,13 @@ grep -q '^GAL_SECONDARY_\(LARGE_INSETS\|SPORT_INSETS\|DEFAULT_VIEW\)=' config/ga
 #     install, and the green menu's 1080p said "already on" (#169, #94). The
 #     player removes it once used, never on a boot that failed (the step is
 #     for the next one), and the green menu's frame entries clear it.
-grep -q '^    hd_step_consume();' player/opengl_gpu.cc ||
-    bad "the player no longer removes hd_step after one boot (#169)"
-awk '/^static void hd_step_consume/,/^}/' player/opengl_gpu.cc | grep -q 'access(HD_FAILED_MARKER' ||
-    bad "hd_step_consume would remove a step saved on this boot (#169)"
+#     From beta.2: kept only while the player still runs the frame that
+#     failed (the session started before the step was saved); a smaller
+#     frame is the step in use, so it goes (wiskiw, #169).
+grep -q '^    hd_step_consume(g_streamFrameWidth, g_streamFrameHeight);' player/opengl_gpu.cc ||
+    bad "the player no longer removes hd_step once used (#169)"
+awk '/^static void hd_step_consume/,/^}/' player/opengl_gpu.cc | grep -q 'if (hd_failed_this_boot(w, h)) return;' ||
+    bad "hd_step_consume would remove a step the failed session hasn't used yet (#169)"
 grep -q 'rm -f "$PRELOAD_WRITE_DIR/hd_step"' scripts/full_frame.sh ||
     bad "full_frame.sh no longer clears hd_step (#169)"
 grep -q '^region[0-9]* = "Korea"' tools/make_metainfo.py ||
@@ -184,8 +189,9 @@ grep -q '^region[0-9]* = "Korea"' tools/make_metainfo.py ||
 
 # 12. 2026-12-01: /tmp is the unit's RAM. Every log the package writes there
 #     must start over past a cap; a new one is listed here with how it is
-#     capped, or this fails.
-LOGS_CAPPED="clustermap-carkey.log clustermap-calllog.log clustermap-heater.log clustermap-telkey.log clustermap-mediatext.log clustermap-wheelkeys.log gal_dualscreen.log stream-player.log clustermap-gfxstate.log clustermap-wheelzoom.log aacoverart.log vcviewswitch.log carplay_cluster.log stream-player-carplay.log clustermap-rgd.log"
+#     capped, or this fails. (clustermap_apply.log: one installer run, written
+#     anew by each change from the settings page.)
+LOGS_CAPPED="clustermap-carkey.log clustermap-calllog.log clustermap-heater.log clustermap-telkey.log clustermap-mediatext.log clustermap-wheelkeys.log gal_dualscreen.log stream-player.log clustermap-gfxstate.log clustermap-wheelzoom.log clustermap-cover.log aacoverart.log vcviewswitch.log carplay_cluster.log stream-player-carplay.log mib-settings-ui.log mib-settings.log clustermap_apply.log clustermap-softkeys.log clustermap-aainput.log clustermap-aatouch.log clustermap-speedbadge.log clustermap-rgd.log"
 for L in `grep -rhoE '/tmp/[A-Za-z0-9_.-]+\.log' src carplay java player scripts greenmenu 2>/dev/null | sed 's|.*/||' | sort -u`; do
     case " $LOGS_CAPPED altscreen111.log VCAndroidAuto.log " in
         *" $L "*) ;;
@@ -195,11 +201,15 @@ done
 grep -q 'GAL_HOOK_LOG_MAX_MB_DEFAULT' src/gal_hook.c || bad "the hook log lost its cap"
 grep -q 'PLAYER_LOG_MAX_BYTES' src/vc_player_mgr.c || bad "the player log lost its cap"
 grep -q 'O_TRUNC : O_APPEND' carplay/carplay_launcher.c || bad "carplay_cluster.log lost its cap"
+grep -q 'st_size > LOG_MAX' carplay/cover/carplay_cover.c || bad "clustermap-cover.log lost its cap"
 grep -q -- '-gt 1048576' carplay/carplay_cluster.sh || bad "stream-player-carplay.log lost its cap"
 grep -q 'RGD_LOG_MAX' carplay/iap2_rgd/rgd_adapter.c || bad "clustermap-rgd.log lost its cap"
 [ `grep -rl 'capped.length() > 65536L' java/androidadio/src java/a3bootstrap/src | wc -l` -ge 4 ] || bad "aacoverart.log lost its cap in a writer"
 grep -q 'LOG_MAX = ' java/gfxkeep/src/local/clustermap/GfxKeep.java || bad "clustermap-gfxstate.log lost its cap"
 for J in WheelZoom CarKey TelKey MediaText WheelKeys CallLog HeaterKey; do grep -q "LOG_MAX = " java/wheelzoom/src/local/clustermap/$J.java || bad "$J log lost its cap"; done
+grep -q 'SOFTKEY_LOG_MAX = 16384' java/softkeys/src/local/clustermap/SoftkeyDpad.java || bad "clustermap-softkeys.log lost its cap"
+# mib-settings' own logs: capped at 64 KB in its UiLog.java and mset.sh; the setter is checked when a card carries it.
+if [ -d dist/sdcard/ClusterMap/settings ]; then for f in dist/sdcard/ClusterMap/settings/*/mset.sh; do grep -q '^LOG_MAX=65536$' "$f" || bad "$f lost its log cap"; done; fi
 #grep -q 'LOG_MAX = ' java/wheelzoom/src/local/clustermap/WheelZoom.java || bad "clustermap-wheelzoom.log lost its cap"
 
 # 13. 2026-12-01: the untouched config is saved before the first write to the
@@ -247,6 +257,75 @@ done
 awk '$1=="train" && $2 ~ /_[0-9]$/ { print "    " $0 }' config/profiles.conf > /tmp/guard16.txt
 [ -s /tmp/guard16.txt ] && { cat /tmp/guard16.txt; bad "profiles.conf: a train line ends in a re-release suffix; drop it (#279)"; }
 rm -f /tmp/guard16.txt
+
+# 17. v1.2.21: the view poll (/tmp/gal_view: view button, green menu) was
+#     left only on the ACK thread, which is not started with focus control on
+#     (the default), so views stopped switching (Kash, #253). Something that
+#     must run in every mode goes where every mode passes: routeMessage.
+awk '/^void _ZN13MessageRouter12routeMessageEhRK10shared_ptrI8IoBufferE\(/ { f = 1 } f { print } f && /^}/ { exit }' src/video_sink_hook.c |
+    grep -q 'view_switch_poll()' ||
+    bad "video_sink_hook.c: routeMessage no longer polls the views; with focus control the ACK thread doesn't run (guard 17, #253)"
+
+# 18. Save logs' pidin_ar.txt held the VIN and SIM IMSI from the Java start-up
+#     line (-DmyAudi.VIN=, -DmyAudi.IMSI=), and owners attach it publicly
+#     (#277, #322). It is collected only through the redacting sed.
+awk '/^pidin ar/ { print; getline; print }' scripts/collect_logs.sh > /tmp/guard18.txt
+grep -q 'pidin ar 2>&1 | sed' /tmp/guard18.txt && grep -qF '[Vv][Ii][Nn]' /tmp/guard18.txt && grep -qF '[Ii][Mm][Ss][Ii]' /tmp/guard18.txt ||
+    bad "collect_logs.sh: pidin ar must go through the VIN/IMSI redaction (guard 18, #322)"
+rm -f /tmp/guard18.txt
+
+# 19. The settings page (mib-settings) replaces a class of the unit's own menu, so
+#     it goes on only when the owner picks it in the green menu: never from an
+#     install or update. Uninstall takes it off only where this menu put it on.
+grep -lE 'settings_app_on|opt_settings_on|settings/(vw|audi)' scripts/*.sh swdl/*.sh greenmenu/GEM/*.sh 2>/dev/null |
+    grep -v -e '^scripts/lib_settings_app\.sh$' -e '^greenmenu/GEM/opt_settings_on\.sh$' > /tmp/guard19.txt
+[ -s /tmp/guard19.txt ] && { cat /tmp/guard19.txt; bad "the settings page is installed by its green menu switch only (guard 19)"; }
+rm -f /tmp/guard19.txt
+grep -q 'mibsettings/BY_CLUSTERMAP' greenmenu/GEM/uninstall.sh || bad "uninstall.sh must check who installed the settings page (guard 19)"
+
+# 20. GAL_PLAYER_NVSS_SURVIVE (#169): off by default until car-tested (rule
+#     17), and its simulation keeps passing: never the stock map and back,
+#     no hold past the limit, every picture acknowledged.
+grep -q 'nr->on = 0;' player/nvss_refused.h ||
+    bad "nvss_refused.h: GAL_PLAYER_NVSS_SURVIVE must default off (guard 20, rule 17)"
+# SPLIT was car-tested (wiskiw, #169) and is on by default from v1.2.23; the
+# owner chose every car (2026-12-22): without it the picture is refused anyway.
+grep -q 'static bool g_nvssSplit = true;' player/opengl_gpu.cc ||
+    bad "opengl_gpu.cc: GAL_PLAYER_NVSS_SPLIT is on by default from v1.2.23 (guard 20, #169)"
+if command -v cc >/dev/null 2>&1; then
+    cc -std=c99 -Wall -Wextra -Werror -Iplayer tests/nvss_refused_test.c -o /tmp/guard20_nr 2>/dev/null &&
+        /tmp/guard20_nr >/dev/null ||
+        bad "tests/nvss_refused_test.c fails: a refused picture must keep the map or give up once (guard 20, #169)"
+    cc -std=c99 -Wall -Wextra -Werror -Iplayer tests/nvss_split_test.c -o /tmp/guard20_ns 2>/dev/null &&
+        /tmp/guard20_ns >/dev/null ||
+        bad "tests/nvss_split_test.c fails: every piece must fit the decoder's 512,000-byte buffer (guard 20, #169)"
+    rm -f /tmp/guard20_nr /tmp/guard20_ns
+fi
+
+# 21. /tmp on the units is /dev/shmem: no rename() (rule 3). The player's
+#     keyframe request (GAL_PLAYER_NVSS_SURVIVE) was written to a temporary
+#     file and renamed; the rename failed on the car and the hook never saw
+#     a request (wiskiw, #169). No rename() in the hook or the player.
+if grep -n 'rename *(' player/*.cc player/*.h src/*.c src/*.h 2>/dev/null |
+        grep -v -e ':[0-9]*: *\*' -e ':[0-9]*: */[*/]' -e 'has no rename()' >/tmp/guard21.txt; then
+    bad "rename() in the hook or player; /tmp has no rename on the unit, write the file in place (guard 21, rule 3): `head -1 /tmp/guard21.txt`"
+fi
+rm -f /tmp/guard21.txt
+
+# 22. 2026-12-24: docs/Settings.md listed 3 of the green menu's 10 screens and
+#     lacked about 30 settings. Every menu switch and screen is on it (rule 20).
+#     The settings page is checked when a card is built with it
+#     (tools/add_settings_app.sh).
+python3 -I tools/menu_docs_check.py > /tmp/guard22.txt 2>&1 ||
+    { cat /tmp/guard22.txt; bad "the green menu and docs/Settings.md differ (guard 22, rule 20)"; }
+rm -f /tmp/guard22.txt
+
+# 23. docs/SupportedCars.md is written from profiles.conf and
+#     docs/supported_cars.tsv: a new train needs its line there, and the page
+#     has to be written again (rule 22).
+python3 -I tools/supported_cars.py --check > /tmp/guard23.txt 2>&1 ||
+    { cat /tmp/guard23.txt; bad "the supported cars page does not match profiles.conf (guard 23, rule 22)"; }
+rm -f /tmp/guard23.txt
 
 [ $FAIL = 0 ] && echo "regression guards ok"
 exit $FAIL
