@@ -54,6 +54,10 @@ script
     value   sys 1 0x0100 "/fs/sda0/ClusterMap/GEM/uninstall.sh"
     label   "4. Uninstall and restore original state"
 
+script
+    value   sys 1 0x0100 "/fs/sda0/ClusterMap/GEM/reboot.sh"
+    label   "5. Reboot head unit"
+
 ###########################################################################################
 screen ClusterMapAndroidAuto ClusterMap
 
