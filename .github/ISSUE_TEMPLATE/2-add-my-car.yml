@@ -45,39 +45,10 @@ body:
       placeholder: 'VW Passat B8, 2018'
     validations:
       required: true
-  - type: dropdown
-    id: phone
-    attributes:
-      label: 'Phone'
-      options:
-        - 'Android Auto'
-        - 'CarPlay'
-        - 'Both'
-    validations:
-      required: true
-  - type: dropdown
-    id: connection
-    attributes:
-      label: 'Connection'
-      description: 'Choose every way you tried.'
-      multiple: true
-      options:
-        - 'Cable'
-        - 'Wireless adapter'
-        - 'mib2h-wireless direct (no adapter)'
-    validations:
-      required: true
   - type: textarea
     id: update_result
     attributes:
       label: 'update_result.txt, or why you can''t get it'
       description: 'It is in the ClusterMap folder on the SD card after an install attempt. Drag the file in here.'
-    validations:
-      required: true
-  - type: textarea
-    id: photo
-    attributes:
-      label: 'Photo of the cockpit showing the car''s own map'
-      description: 'The phone map goes into that window. Drag the photo in here, or say that your cockpit never shows a map.'
     validations:
       required: true
