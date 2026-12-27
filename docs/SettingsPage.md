@@ -46,10 +46,13 @@ Choose **Cluster map**, a group, then a setting. Picking a value saves it.
 | CarPlay | Map on/off, what it shows (map, turn card), where the turn card goes, keep the map during a route, speed limit, compass, arrival time |
 | Android Auto: size and position | Map size (DPI), and moving the car and the cards down, up, right or left |
 | CarPlay: size and position | Map size, and the same four moves |
+| Speed over the map | On/off, look, red over the limit, size, place, status. Only on the Audis this add-on fits |
+| Touchpad and soft keys | The MMI touchpad as a cursor in Android Auto, its speed, edge taps, drag and look, the soft keys around the knob as arrows. The same Audis |
 | Help | Status check, save logs, collect files for porting, performance figures, settings page off |
 
-Two more groups, **A6/A7 keys** and **A6/A7 media and calls**, are ready for
-the Audi A6/A7 C7.5, but the page doesn't run on those cars yet: use the
+Two more groups, **Keys** and **Media and calls** (under **Model specific** >
+**Audi A6 / A7 C7.5**), are ready for the Audi A6/A7 C7.5, but this card's page
+doesn't run on those cars yet: use the
 [green menu](Settings.md#the-green-menu) there.
 
 Less common ones are behind **Advanced**, the last row of a group.
@@ -57,7 +60,8 @@ Less common ones are behind **Advanced**, the last row of a group.
 **You only see what can work on your car.** The installer notes what it found
 on the unit, and the page hides the rest: the decoder where it isn't known to
 work, the turn arrows where that add-on doesn't fit, the CarPlay map where
-the unit's CarPlay isn't a known build, the map insets per view unless you
+the unit's CarPlay isn't a known build, the speed, the touchpad cursor and
+the soft keys where their add-ons don't fit, the map insets per view unless you
 have set them, and picture sizes that don't fit the cockpit. After an update
 from a release before v1.2.24, install once for this to take effect.
 
@@ -67,7 +71,8 @@ appears on the page after the next install.
 
 **Every row works from the page, without the card.** A few change files on
 the unit (CarPlay map on/off, CarPlay size, keep the map during a route with
-Android Auto, keep the turn arrows). For those the page runs the copy of the
+Android Auto, keep the turn arrows, the speed over the map, the touchpad
+cursor and the soft keys on/off). For those the page runs the copy of the
 installer kept on the unit: it says "Applying", takes up to a minute, then
 asks for a restart. Leave the car on meanwhile. If it doesn't finish, the old
 settings are put back and the page says so.

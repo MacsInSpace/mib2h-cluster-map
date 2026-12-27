@@ -26,6 +26,17 @@ GREEN_ONLY = {
     'full_frame_720p.sh': 'on the page as CLUSTERMAP_PICTURE',
     'full_frame_1080p.sh': 'on the page as CLUSTERMAP_PICTURE',
     'restart.sh': 'on the page as the installed soft_restart.sh',
+    'speed_badge_circle.sh': 'on the page as CLUSTERMAP_SPEED_BADGE_STYLE',
+    'speed_place_top_left.sh': 'on the page as the CLUSTERMAP_SPEED_BADGE_LEFT, _RIGHT, _TOP and _BOTTOM rows',
+    'speed_place_top_right.sh': 'on the page as the CLUSTERMAP_SPEED_BADGE_LEFT, _RIGHT, _TOP and _BOTTOM rows',
+    'speed_place_bottom_left.sh': 'on the page as the CLUSTERMAP_SPEED_BADGE_LEFT, _RIGHT, _TOP and _BOTTOM rows',
+    'speed_place_bottom_right.sh': 'on the page as the CLUSTERMAP_SPEED_BADGE_LEFT, _RIGHT, _TOP and _BOTTOM rows',
+    'speed_place_move_h.sh': 'on the page as the CLUSTERMAP_SPEED_BADGE_LEFT, _RIGHT, _TOP and _BOTTOM rows',
+    'speed_place_move_v.sh': 'on the page as the CLUSTERMAP_SPEED_BADGE_LEFT, _RIGHT, _TOP and _BOTTOM rows',
+    'speed_place_reset.sh': 'on the page as the CLUSTERMAP_SPEED_BADGE_LEFT, _RIGHT, _TOP and _BOTTOM rows',
+    'speed_place_size.sh': 'on the page as CLUSTERMAP_SPEED_BADGE_SIZE',
+    'aa_touch_speed_knob.sh': 'on the page as CLUSTERMAP_AA_TOUCH_SPEED',
+    'aa_touch_speed_normal.sh': 'the same',
 }
 
 

@@ -28,6 +28,12 @@ is the unit's **firmware train**, such as `MHI2_ER_VWG13_P4521` (see the next
 question). You do not have to work it out before trying: the installer checks
 the real firmware itself and installs only what fits, or nothing.
 
+**Look your train up on [Supported cars](SupportedCars.md)**: one row per
+train, with Android Auto, CarPlay and whether the map stays on a route.
+
+<details>
+<summary>The long version, with every issue number</summary>
+
 | Head unit | Train starts with | Android Auto map | CarPlay map |
 |---|---|---|---|
 | VW Discover Pro 9.2 in (MIB2.5 High) | `MHI2_ER_VWG13_`, `MHI2_US_VWG13_` | `P4521`, `K4525`, `P4512`, `P4174`, `P3657` (NavActiveIgnore added by itself from v1.2.21, #300), US `P3662`; *checked against the firmware, no car yet*: US `P3659_2` | `P4512`, `K4525`, `P4521`, `P3657`, US `P3659` (#213) |
@@ -77,6 +83,8 @@ not support (its handler is built differently). On these, update to the
 newer firmware for your car first (for example `K3342` for VW, `K3343` for
 Skoda, `K3346` or US `K3345` for the A4 B9, `K3663` for the A6/A7). On
 `K25xx` the CarPlay map installs as it is.
+
+</details>
 
 The details per make are below.
 
@@ -152,7 +160,9 @@ The details per make are below.
 <details>
 <summary>Audi (Harman/Tegra), <code>MHI2_ER_AU</code></summary>
 
-The update menu needs developer mode on Audi (see the
+The update starts from the red menu; the buttons for each console are under
+[How do I find my firmware train?](#find-train). Try it first: if it doesn't
+open, developer mode may be needed (see the
 [Install guide](Install.md#route-1-software-update)).
 
 - **A4 B9 `K3346`** (#14): 1440×455 cockpit window, context 72, both set by
@@ -283,12 +293,41 @@ which has to be connected for the cockpit to show any map from the head unit.
 <details>
 <summary><a id="find-train"></a><b>How do I find my firmware train?</b></summary>
 
-After installing, the green menu **Status** screen shows it (hold MENU >
-`Testmode` > `Green Developer Menu` > `ClusterMap`). It is also the first
-thing in `ClusterMap/update_result.txt` after any install attempt, even one
-that installed nothing. "Software: 1367" under `Setup` > `System information`
-is a hint, not proof: two cars with the same number can have different
-trains.
+You can see it before installing anything. You are only looking: do not
+start an update. The train is a line such as `MHI2_ER_VWG13_P4521`; a number
+like "1367" is only a hint, because two cars with the same number can have
+different trains.
+
+- **`MHI2_`**: this project. Check [Is my car supported?](#supported)
+- **`MST2_`, `MHI2Q_`** or anything else: not supported, see
+  [other units](#other-units).
+
+**VW, SEAT and Skoda:** hold **MENU** for 3 to 5 seconds until the service
+menu opens (on a screen without real buttons, hold the MENU symbol). Choose
+**Software updates/versions** and read the **SW Train** line.
+
+**Audi:** from the main menu, hold both for about 5 seconds until the red
+menu opens, and look for the software version:
+
+| Console | Cars | Hold |
+|---|---|---|
+| Two up/down switches, the left one marked NAV/MAP | A4, A5, Q5, Q7, TT, R8, A3 from 2016 | **NAV/MAP** (left switch up) and **MEDIA** (right switch down) |
+| Four buttons around the knob | A6, A7 2015 to 2018, A3 2012 to 2016 | **BACK** and the **top left** button beside the knob |
+
+The Q2 is probably like the later A3 (first row); not confirmed.
+
+**Porsche:** Panamera 971: the **centre knob**, then **MEDIA**. Older PCM:
+**CAR**, then **MEDIA**.
+
+The Audi and Porsche steps come from the M.I.B. wiki and we have not checked
+them on a car. If you try them, please post a photo of the screen that shows
+the train (cover the VIN).
+
+The [M.I.B. wiki](https://github.com/Mr-MIBonk/M.I.B._More-Incredible-Bash/wiki/%22hidden-menus%22---key-combinations)
+has pictures of the buttons. After any install attempt, even one that
+installed nothing, the train is also the first thing in
+`ClusterMap/update_result.txt` and on the green menu's **Status** screen.
+Can't find it? Choose "I don't know" in the issue form and add a photo.
 
 </details>
 
@@ -302,8 +341,9 @@ either:
 - **Port it yourself** with those files, which is the quickest way: see
   [Port your own car](../CONTRIBUTING.md#port-your-own-car). An AI assistant
   makes this far more approachable than it sounds.
-- **Send the files**: attach the zipped folder to an issue, or email it to
-  RS3WGN@gmail.com. A new unit needs a car test before it is called
+- **Send the files**: email the zipped folder to RS3WGN@gmail.com and open an
+  **Add my car** issue. Don't attach the folder there: it contains the car
+  maker's files. A new unit needs a car test before it is called
   supported, so expect a trial line to try first.
 
 </details>

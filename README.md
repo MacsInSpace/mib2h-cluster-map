@@ -13,8 +13,8 @@ Harman MIB2 / MIB2.5 High head unit ("Discover Pro").
 | Apple CarPlay | The Apple Maps, Google Maps or Waze map, live. Working on VW, SEAT, Skoda and Audi units, best with the iPhone on a cable ([CarPlay](docs/CarPlay.md)) |
 
 **Will it work on my car?** You need a Harman MIB2/MIB2.5 High unit and a
-digital cluster; the list of firmware that works is in the FAQ:
-[Is my car supported?](docs/FAQ.md#your-car)
+digital cluster. Look up your firmware on
+[Supported cars](docs/SupportedCars.md), one row per train.
 
 Cars owners have run it on so far (the firmware train decides, not the
 model; the full list with trains is in the FAQ):
@@ -66,9 +66,10 @@ VW map.
    appears, then `Software updates/versions` > `Update` > the SD card >
    **`MIB Cluster Map`**. Let it finish (a "Version back documentation"
    screen at the end is normal: press `Cancel`), then hold the power button
-   for ten seconds to reboot. Audi: the update menu is **BACK + upper-left**
-   button and needs developer mode switched on in the head unit (5F). To
-   stop the card starting on its own, rename `Swdlautorun.txt` to
+   for ten seconds to reboot. Audi: the buttons that open the
+   update menu depend on the console, see
+   [the FAQ](docs/FAQ.md#find-train); if it doesn't open, developer mode (5F)
+   may be needed. To stop the card starting on its own, rename `Swdlautorun.txt` to
    `_Swdlautorun.txt` (see the
    [Install guide](docs/Install.md#route-1-software-update)).
 3. **Use it.** Plug in the phone, start a map, and switch the cluster to its

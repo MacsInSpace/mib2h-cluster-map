@@ -319,5 +319,12 @@ python3 -I tools/menu_docs_check.py > /tmp/guard22.txt 2>&1 ||
     { cat /tmp/guard22.txt; bad "the green menu and docs/Settings.md differ (guard 22, rule 20)"; }
 rm -f /tmp/guard22.txt
 
+# 23. docs/SupportedCars.md is written from profiles.conf and
+#     docs/supported_cars.tsv: a new train needs its line there, and the page
+#     has to be written again (rule 22).
+python3 -I tools/supported_cars.py --check > /tmp/guard23.txt 2>&1 ||
+    { cat /tmp/guard23.txt; bad "the supported cars page does not match profiles.conf (guard 23, rule 22)"; }
+rm -f /tmp/guard23.txt
+
 [ $FAIL = 0 ] && echo "regression guards ok"
 exit $FAIL
