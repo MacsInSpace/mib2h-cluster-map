@@ -1618,6 +1618,7 @@ static void check_program(GLuint prog, const char* name) {
 }
 
 #include "splash.h"
+#include "picture.h"
 
 void InitGL() {
     GLuint vs = glCreateShader(GL_VERTEX_SHADER);
@@ -2490,6 +2491,8 @@ static void load_player_config() {
             if (strcmp(key, "GAL_PLAYER_THREADS") == 0) {
                 int t = atoi(val);
                 if (t >= 1 && t <= 8) g_ffmpegThreadCount = t;
+            } else if (strcmp(key, "CLUSTERMAP_AA_TOUCH_CURSOR") == 0) {
+                g_pictureOn = strcmp(val, "1") == 0; /* its dot follows the picture: picture.h */
             } else if (strcmp(key, "GAL_PLAYER_IDLE_BYTES") == 0) {
                 g_idleMaxBytes = atoi(val);
             } else if (strcmp(key, "GAL_PLAYER_HEARTBEAT_HZ") == 0) {
@@ -3211,6 +3214,7 @@ int main(int argc, char* argv[]) {
             } else {
                 glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_LUMINANCE, GL_UNSIGNED_BYTE, pY);
             }
+            picture_note(pY, w, h, frameStartUs); /* light or dark, for the touchpad cursor */
 
             glActiveTexture(GL_TEXTURE1);
             glBindTexture(GL_TEXTURE_2D, g_texU);
