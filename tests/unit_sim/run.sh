@@ -27,9 +27,11 @@ docker run --rm --platform linux/amd64 -v "$ROOT":/work:ro -v "$OUT/sim":/sim $I
 [ $# -gt 0 ] || set -- $(ls "$UNITS")
 windows_for() {
     case "$1" in
-        *_SEG*|*_SKG*) echo "1010x376 none" ;;
+        *_SKG*) echo "1010x376 800x480 none" ;;
+        *_SEG*) echo "1010x376 none" ;;
         *_VW*) echo "800x480 1010x376 none" ;;
-        *_AUG22_*|*_AU37x_*) echo "1440x455 none" ;;
+        *_ER_AUG22_*|*_AU37x_*) echo "1440x455 800x298 none" ;;
+        *_AUG22_*) echo "1440x455 none" ;;
         *_AU57x_*) echo "800x298 none" ;;
         *) echo "none" ;;
     esac

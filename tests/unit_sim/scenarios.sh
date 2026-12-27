@@ -6,6 +6,8 @@
 T=/simtools
 CARD=/fs/sda0; PKG=$CARD/ClusterMap
 sum() { awk -v f="$2" '$2 == f { print $1 }' "$1"; }
+# No tr on the units, nor in here: with it these lists were always empty.
+one_line() { awk '{ printf "%s ", $0 }'; }
 res() { echo "RESULT $1 $2 $3"; }
 snap() { find /mnt/app /mnt/system -type f | $T/sort | while read f; do $T/md5sum "$f"; done > "$1"; }
 # Messages only the shell or a missing program prints.
@@ -60,7 +62,7 @@ if [ -f $CARD/_Swdlautorun.txt ] && [ ! -f $CARD/Swdlautorun.txt ]; then res ins
 # train has the word (K3663 wheel keys, P4526 ACK every frame).
 IC=/mnt/app/eso/lib/gal_dualscreen/gal_dualscreen.conf
 if grep -q '^[A-Z_]*=auto[ 	]*$' $IC 2>/dev/null && ! grep -q '^GAL_PLAYER_PRIORITY_CAP=auto' $IC; then
-    res install.auto_resolved FAIL "`grep -m2 '=auto' $IC | tr '\n' ' '`"
+    res install.auto_resolved FAIL "`grep -m2 '=auto' $IC | one_line`"
 else res install.auto_resolved PASS -; fi
 case "`cat /net/rcc/dev/shmem/version.txt`" in
     *K3663*) WANT_WK=remap WANT_ACK=0 ;; *P4526*) WANT_WK=0 WANT_ACK=1 ;; *) WANT_WK=0 WANT_ACK=0 ;;
@@ -81,13 +83,14 @@ case " $CONF_EDIT " in
 esac
 # Fit to dials: lines for the views this car has, in the window installed, and
 # none without the setting; the owner's own Large insets stay.
-FITL=`grep '^GAL_SECONDARY_FIT_' $IC | tr '\n' ' '`
+FITL=`grep '^GAL_SECONDARY_FIT_' $IC | one_line`
 case " $CONF_EDIT " in
     *" CLUSTERMAP_FIT_DIALS=1 "*)
         W=`sed -n 's/^GAL_PLAYER_WINDOW=//p' $IC | head -1`
         case "`cat /net/rcc/dev/shmem/version.txt`:$W" in
             *_AUG22_*:1440x45[45]|*_AU37x_*:1440x455) WANT=3 ;;
             *_VW*:1010x376|*_SEG*:1010x376|*_SKG*:1010x376) WANT=1 ;;
+            *_AUG22_*:800x298|*_AU37x_*:800x298) WANT=1 ;;
             *) WANT=0 ;;
         esac
         if grep -q '^GAL_SECONDARY_LARGE_INSETS=[0-9]' $IC; then
@@ -99,9 +102,22 @@ case " $CONF_EDIT " in
         if [ ! -f /mnt/app/root/mibr-carplay111-safearea.conf ]; then res install.fit_carplay PASS "no CarPlay map here"
         elif [ "$WANT" != 2 ] && [ "$WANT" != 3 ]; then
             if [ -f $VA ]; then res install.fit_carplay FAIL "view areas on a one-view cockpit"; else res install.fit_carplay PASS "one area"; fi
-        elif grep -q '^large ' $VA 2>/dev/null && grep -q '^sport ' $VA; then res install.fit_carplay PASS "`cat $VA | tr '\n' ' '`"
+        elif grep -q '^large ' $VA 2>/dev/null && grep -q '^sport ' $VA; then res install.fit_carplay PASS "`cat $VA | one_line`"
         else res install.fit_carplay FAIL "no view lines in $VA"; fi ;;
-    *) if [ -n "$FITL" ]; then res install.fit FAIL "written without the setting: $FITL"; else res install.fit PASS off; fi ;;
+    # auto: first numbers only where no owner confirmed any, one part for all views.
+    *)  WANT=
+        case "`cat /net/rcc/dev/shmem/version.txt`:`sed -n 's/^GAL_PLAYER_WINDOW=//p' $IC | head -1`" in
+            *_AUG22_*:800x298|*_AU37x_*:800x298) WANT="GAL_SECONDARY_FIT_CLASSIC=800x298:0,28,0,0 " ;;
+        esac
+        if [ "$FITL" = "$WANT" ]; then res install.first_numbers PASS "${FITL:-owners or general}"
+        else res install.first_numbers FAIL "want '$WANT', got '$FITL'"; fi ;;
+esac
+# The line to share: this train, a window, and whose numbers they are.
+SHARE=`sh /mnt/app/eso/lib/gal_dualscreen/pkg/scripts/share_line.sh | tail -1`
+case "$SHARE" in
+    "SIZES MHI2_"*" "[1-9]*x[1-9]*" AA "[1-9]*" from=own"*|"SIZES MHI2_"*" "[1-9]*x[1-9]*" AA "[1-9]*" from=vw-owners"|"SIZES MHI2_"*" "[1-9]*x[1-9]*" AA "[1-9]*" from=index"|"SIZES MHI2_"*" "[1-9]*x[1-9]*" AA "[1-9]*" from=general")
+        res install.share_line PASS "$SHARE" ;;
+    *) res install.share_line FAIL "$SHARE" ;;
 esac
 # The cockpit window (#290): an owner's GAL_PLAYER_WINDOW wins, then a
 # makewindow train's profile window (K0730 1440x454), then the listed one.

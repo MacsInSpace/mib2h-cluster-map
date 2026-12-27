@@ -71,6 +71,7 @@ ls -lR /mnt/ota/system/logs /net/rcc/tmp > $OUT/update_logs_listing.txt 2>&1
 ls -l /lib/libEGL* /lib/libGLESv2* /usr/lib/libEGL* > $OUT/gl_libs.txt 2>&1
 grep -n "gal" /mnt/system/etc/eso/production/smartphone_integrator.json > $OUT/gal_config_lines.txt 2>&1
 sh $HERE/scripts/hook_status.sh > $OUT/status.txt 2>&1
+sh $HERE/scripts/share_line.sh > $OUT/sizes_to_share.txt 2>&1
 # AU57x lsd.sh adds patch jars as BOOTCLASSPATH="...:jar" lines (lsd_jar.sh),
 # which the Xbootclasspath line alone does not show.
 grep -n -e 'Xbootclasspath' -e '^BOOTCLASSPATH=' /mnt/app/eso/hmi/lsd/lsd.sh > $OUT/java_patches.txt 2>&1

@@ -748,7 +748,7 @@ pick the view from the green menu (`ClusterMapAndroidAuto` > 15, 16 or 17): see
 `P5089`, `CLUSTERMAP_VC_VIEW_SYNC=1` (v1.2.21, by kashavsehra, opt-in) follows
 the cockpit's own VIEW button by itself (#253); other cars still use the menu.
 
-**To test:** `CLUSTERMAP_FIT_DIALS=1` fills in the numbers for you, from the
+**To test:** `CLUSTERMAP_FIT_DIALS=1` (or green menu `ClusterMapAndroidAuto` > 18) fills in the numbers for you, from the
 free area the car maker's own map uses, for Android Auto and CarPlay: see
 [Fit to dials](Settings.md#fit-to-dials).
 

@@ -45,7 +45,7 @@ train_listed()
 unit_make()
 {
     CAR_MAKE=; CAR_WINDOW=; CAR_DPI=125; CAR_INSETS=40,40,127,127; CAR_CONTEXT=70
-    CAR_FULLFRAME=0
+    CAR_FULLFRAME=0; CAR_START=
     # The fields are read into MK_* names: plain DPI here overwrote the
     # installer's own DPI (its --dpi value), which then went into GAL's
     # environment and silently beat the owner's GAL_SECONDARY_DPI.
@@ -55,6 +55,7 @@ unit_make()
             $MK_PAT) CAR_MAKE=$MK_NAME; CAR_WINDOW=$MK_WIN; CAR_DPI=$MK_DPI
                   CAR_INSETS=$MK_INS; CAR_CONTEXT=$MK_CTX
                   case " $MK_MORE " in *" fullframe "*) CAR_FULLFRAME=1 ;; esac
+                  case " $MK_MORE " in *" untuned "*) CAR_START=untuned ;; *" borrowed "*) CAR_START=borrowed ;; esac
                   return 0 ;;
         esac
     done < "$1"
@@ -70,8 +71,9 @@ unit_make_window()
         [ "$MK_KEY" = make ] && [ "$MK_WIN" = "$3" ] || continue
         case "$2" in
             $MK_PAT) CAR_MAKE=$MK_NAME; CAR_WINDOW=$MK_WIN; CAR_DPI=$MK_DPI
-                  CAR_INSETS=$MK_INS; CAR_CONTEXT=$MK_CTX; CAR_FULLFRAME=0
+                  CAR_INSETS=$MK_INS; CAR_CONTEXT=$MK_CTX; CAR_FULLFRAME=0; CAR_START=
                   case " $MK_MORE " in *" fullframe "*) CAR_FULLFRAME=1 ;; esac
+                  case " $MK_MORE " in *" untuned "*) CAR_START=untuned ;; *" borrowed "*) CAR_START=borrowed ;; esac
                   return 0 ;;
         esac
     done < "$1"
@@ -107,15 +109,16 @@ viewsync_checked()
 
 # unit_fit <profiles.conf> <train> <WxH>: FIT_CLASSIC, FIT_LARGE and FIT_SPORT
 # (top,bottom,left,right in window pixels; the last two may be empty) from the
-# first "fit" line for this train and window. Returns 1 when there is none.
+# first "fit" line for this train and window, and FIT_DPI, the size to start
+# with where no owner confirmed one (may be empty). Returns 1 when there is none.
 unit_fit()
 {
-    FIT_CLASSIC=; FIT_LARGE=; FIT_SPORT=
+    FIT_CLASSIC=; FIT_LARGE=; FIT_SPORT=; FIT_DPI=
     while read -r FT_KEY FT_PAT FT_WIN FT_C FT_L FT_S FT_REST; do
         [ "$FT_KEY" = fit ] || continue
         case "$2" in $FT_PAT) ;; *) continue ;; esac
         case "$3" in $FT_WIN) ;; *) continue ;; esac
-        FIT_CLASSIC=$FT_C; FIT_LARGE=$FT_L; FIT_SPORT=$FT_S
+        FIT_CLASSIC=$FT_C; FIT_LARGE=$FT_L; FIT_SPORT=$FT_S; FIT_DPI=$FT_REST
         return 0
     done < "$1"
     return 1

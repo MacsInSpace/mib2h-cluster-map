@@ -183,9 +183,21 @@ setting, so on the card change `GAL_SECONDARY_INSETS`, not those.
 </details>
 
 <details>
-<summary><a id="fit-to-dials"></a><code>CLUSTERMAP_FIT_DIALS</code>: keep the car and the cards clear of the dials (shipped: off, test)</summary>
+<summary><a id="fit-to-dials"></a><code>CLUSTERMAP_FIT_DIALS</code>: keep the car and the cards clear of the dials (shipped: <code>auto</code>, test)</summary>
 
-`1` uses the free area the car maker's own cockpit map keeps between or beside
+`auto` gives a car its first numbers. The installer takes, in this order: your own
+numbers, the ones [owners settled on](Install.md#settings-owners-have-settled-on)
+for your car and cockpit window, the car maker's own free area (below), and only
+then a general guess. So `auto` changes nothing on a car that already has owners'
+numbers. For now it reaches the Audi TT, R8 and Q2, and the small 800x298 colour
+screen of the A3, A4, A5, Q5, Q7 and Q2. It uses one area for every view, the one
+between large dials; in the Sport view the map's car can sit off centre.
+
+**Better numbers for your car?** Settings page > *Numbers to share* (or green menu
+> `ClusterMapSupport` > status) shows one line, starting with `SIZES`. Copy it into
+an issue with a photo. Once confirmed, they become the default for that car.
+
+`1` is for any car, and every view. It uses the free area the car maker's own cockpit map keeps between or beside
 the dials, for Android Auto and CarPlay alike, instead of insets you work out
 yourself. The numbers come from the car's own software, worked out offline: **no
 car has tried them yet**, so please tell us how it looks, with a photo per view.
@@ -194,6 +206,7 @@ car has tried them yet**, so please tell us how it looks, with a photo per view.
 |---|---|
 | Audi A3, Q2, A4, A5, Q5, Q7, TT, R8 (1440 pixels wide) | An area each for Classic, Large and Sport. It follows the VIEW button on the trains listed under `CLUSTERMAP_VC_VIEW_SYNC` and in `profiles.conf`; elsewhere pick the view with green menu > `ClusterMapAndroidAuto` > **15**, **16** or **17** |
 | VW, Skoda, SEAT (1010x376) | One area for all views: these cockpits don't report which view is showing |
+| Small Audi colour screen (800x298) | One area: the whole width, less the lowest 28 lines |
 | Any other window | Nothing changes; `update_result.txt` says so |
 
 Your own numbers win, view by view: `GAL_SECONDARY_INSETS`,

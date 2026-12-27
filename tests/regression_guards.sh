@@ -85,12 +85,14 @@ grep -q '^#CLUSTERMAP_VC_VIEW_SYNC=1$' config/gal_dualscreen.conf && ! grep -q '
 # viewsync: a train checked offline is named with the exact size of its lsd.jxe.
 grep '^viewsync ' config/profiles.conf | grep -vqE '^viewsync MHI2_[A-Z]{2}_[A-Za-z0-9]+_[A-Z][0-9]{4} [0-9]{8}$' &&
     bad "a viewsync line in profiles.conf is not: viewsync TRAIN LSD_JXE_BYTES"
-# Fit to dials: opt-in, and every fit line leaves at least 160x100 pixels.
-grep -q '^#CLUSTERMAP_FIT_DIALS=1$' config/gal_dualscreen.conf && ! grep -q '^CLUSTERMAP_FIT_DIALS=' config/gal_dualscreen.conf ||
-    bad "config/gal_dualscreen.conf must ship CLUSTERMAP_FIT_DIALS commented out"
+# Fit to dials: ships as auto, which touches only cars without owners' numbers
+# (install.first_numbers); every fit line leaves at least 160x100 pixels.
+grep -q '^CLUSTERMAP_FIT_DIALS=auto$' config/gal_dualscreen.conf ||
+    bad "config/gal_dualscreen.conf must ship CLUSTERMAP_FIT_DIALS=auto"
 awk '$1 == "fit" { w = $3; sub(/x.*/, "", w); h = $3; sub(/.*x/, "", h); gsub(/\[[^]]*\]/, "0", h); w += 0; h += 0
-        if (NF != 4 && NF != 6) exit 1
-        for (i = 4; i <= NF; i++) if (split($i, m, ",") != 4 || m[1] + m[2] + 100 > h || m[3] + m[4] + 160 > w) exit 1 }' config/profiles.conf ||
+        if (NF != 4 && NF != 6 && NF != 7) exit 1
+        if (NF == 7 && ($7 + 0 < 60 || $7 + 0 > 240)) exit 1
+        for (i = 4; i <= NF && i <= 6; i++) if (split($i, m, ",") != 4 || m[1] + m[2] + 100 > h || m[3] + m[4] + 160 > w) exit 1 }' config/profiles.conf ||
     bad "a fit line in profiles.conf is malformed or leaves too little of the window"
 grep -q '^PREPEND_JARS=${LSD_JAR_TEST_PREPEND:-A3JavaBootstrap.jar}$' scripts/lsd_jar.sh ||
     bad "only the shared A3 bootstrap may edit an AU37x lsd.sh"

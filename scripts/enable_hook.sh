@@ -935,14 +935,40 @@ fi
 # because the hook keeps the first value it reads for a key.
 if [ "$FRAME_MODE" = 1080p ] && unit_make_1080 "$PROFILES" "$TRAIN" "${MAP_W}x${MAP_H}"; then
     AUTO_FROM="tested on $CAR_MAKE, ${MAP_W}x${MAP_H} with the 1080p frame"
-elif [ "${MAP_W}x${MAP_H}" = "$CAR_WINDOW" ]; then
+    SIZES_FROM=owners
+elif [ "${MAP_W}x${MAP_H}" = "$CAR_WINDOW" ] && [ "$CAR_START" = borrowed ]; then
+    AUTO_FROM="no tested values on $CAR_MAKE yet; VW owners' for the same ${MAP_W}x${MAP_H} window"
+    SIZES_FROM=vw-owners
+elif [ "${MAP_W}x${MAP_H}" = "$CAR_WINDOW" ] && [ "$CAR_START" != untuned ]; then
     AUTO_FROM="tested on $CAR_MAKE, ${MAP_W}x${MAP_H}"
+    SIZES_FROM=owners
 else
     CAR_DPI=125; CAR_INSETS=40,40,127,127
     AUTO_FROM="no tested values for this car and window; shipped defaults"
+    SIZES_FROM=general
 fi
 CONF_DPI=`sed -n 's/^GAL_SECONDARY_DPI=\([^ 	]*\)[ 	]*$/\1/p' "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null | head -1`
 CONF_INSETS=`sed -n 's/^GAL_SECONDARY_INSETS=\([^ 	]*\)[ 	]*$/\1/p' "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null | head -1`
+# CLUSTERMAP_FIT_DIALS=auto (the shipped value, or no line): 1 only where no
+# owner has confirmed numbers for this car and window and this owner set none.
+# Then the first numbers are the car maker's own free area instead of a guess.
+# One part for every view, the tightest: following the VIEW button needs a jar
+# in the car's menu software, and that stays the owner's choice (1).
+FIT=`sed -n 's/^CLUSTERMAP_FIT_DIALS=\([01]\)[ 	]*$/\1/p' "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null | tail -1`
+FIT_AUTO=; FIT_SAY=
+if [ -z "$FIT" ]; then
+    FIT=0
+    if [ "$SIZES_FROM" = general ] && { [ "$CONF_INSETS" = auto ] || [ -z "$CONF_INSETS" ]; } &&
+       unit_fit "$PROFILES" "$TRAIN" "${MAP_W}x${MAP_H}"; then
+        FIT=1; FIT_AUTO=1; SIZES_FROM=index
+        if [ -n "$FIT_DPI" ]; then
+            CAR_DPI=$FIT_DPI
+            if [ "$FRAME_MODE" = 1080p ]; then CAR_DPI=160; fi
+        fi
+        AUTO_FROM="no owner's values for this car and window yet; the car maker's own free area"
+        FIT_SAY=", first numbers: no owner's values for this car yet"
+    fi
+fi
 if [ "$CONF_DPI" = auto ] || [ "$CONF_INSETS" = auto ]; then
     if sed -e "s/^GAL_SECONDARY_DPI=auto[ 	]*$/GAL_SECONDARY_DPI=$CAR_DPI/" \
            -e "s/^GAL_SECONDARY_INSETS=auto[ 	]*$/GAL_SECONDARY_INSETS=$CAR_INSETS/" \
@@ -954,17 +980,17 @@ if [ "$CONF_DPI" = auto ] || [ "$CONF_INSETS" = auto ]; then
         echo "WARNING: could not fill in the auto settings; the hook uses its built-in values." >&2
     fi
 fi
-# CLUSTERMAP_FIT_DIALS=1 (off as shipped): where the owner set no numbers, the
+# The fit to dials, when on (FIT, above): where the owner set no numbers, the
 # part of the window the car maker's own map keeps clear of the dials, per view
 # (profiles.conf "fit" lines). The hook turns these window pixels into insets
 # for the frame in use (src/gal_hook.c, apply_fit); CarPlay's are below.
-FIT=`sed -n 's/^CLUSTERMAP_FIT_DIALS=\([01]\)[ 	]*$/\1/p' "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null | tail -1`
 FIT_HERE=
 if unit_fit "$PROFILES" "$TRAIN" "${MAP_W}x${MAP_H}"; then FIT_HERE=1; fi
 FIT_CLASSIC=; FIT_LARGE=; FIT_SPORT=
 if [ "$FIT" = 1 ]; then
     if unit_fit "$PROFILES" "$TRAIN" "${MAP_W}x${MAP_H}"; then
         FIT_USED="$FIT_CLASSIC"
+        if [ -n "$FIT_AUTO" ]; then FIT_LARGE=; FIT_SPORT=; fi
         if [ "$CONF_INSETS" != auto ] && [ -n "$CONF_INSETS" ]; then
             echo "Fit to dials: Classic view keeps your GAL_SECONDARY_INSETS=$CONF_INSETS."
             FIT_USED=
@@ -983,7 +1009,7 @@ if [ "$FIT" = 1 ]; then
              if [ -n "$FIT_SPORT" ]; then echo "GAL_SECONDARY_FIT_SPORT=${MAP_W}x${MAP_H}:$FIT_SPORT"; fi
            } >> "$PRELOAD_WRITE_DIR/gal_dualscreen.conf.new" &&
            mv "$PRELOAD_WRITE_DIR/gal_dualscreen.conf.new" "$PRELOAD_WRITE_DIR/gal_dualscreen.conf"; then
-            echo "Fit to dials: on (test) for ${MAP_W}x${MAP_H}: classic ${FIT_CLASSIC:-yours}, large ${FIT_LARGE:-not set here}, sport ${FIT_SPORT:-not set here} (top,bottom,left,right in cockpit pixels)."
+            echo "Fit to dials: on (test$FIT_SAY) for ${MAP_W}x${MAP_H}: classic ${FIT_CLASSIC:-yours}, large ${FIT_LARGE:-not set here}, sport ${FIT_SPORT:-not set here} (top,bottom,left,right in cockpit pixels)."
         else
             rm -f "$PRELOAD_WRITE_DIR/gal_dualscreen.conf.new" 2>/dev/null
             FIT_CLASSIC=; FIT_LARGE=; FIT_SPORT=
@@ -1103,8 +1129,10 @@ if [ "$CAR_CONTEXT" != 70 ] &&
         echo "WARNING: could not set GAL_VC_CONTEXT=$CAR_CONTEXT; set it in gal_dualscreen.conf." >&2
     fi
 fi
+INSETS_SAY=$CAR_INSETS
+if [ -n "$FIT_AUTO" ] && [ -n "$FIT_CLASSIC" ]; then INSETS_SAY="$FIT_CLASSIC cockpit pixels"; fi
 [ "$CONF_DPI" = auto ] && echo "Map DPI: $CAR_DPI ($AUTO_FROM)" || echo "Map DPI: ${CONF_DPI:-built-in} (from gal_dualscreen.conf)"
-[ "$CONF_INSETS" = auto ] && echo "Map insets: $CAR_INSETS ($AUTO_FROM)" || echo "Map insets: ${CONF_INSETS:-built-in} (from gal_dualscreen.conf)"
+[ "$CONF_INSETS" = auto ] && echo "Map insets: $INSETS_SAY ($AUTO_FROM)" || echo "Map insets: ${CONF_INSETS:-built-in} (from gal_dualscreen.conf)"
 # The DPI the hook will actually use, for the summary. --dpi goes into the
 # environment, which the hook reads before the conf file, so it wins.
 case "$CONF_DPI" in
@@ -2619,7 +2647,15 @@ if [ $# -eq 4 ]; then
     page_line CLUSTERMAP_AA_LEFT $3; page_line CLUSTERMAP_AA_RIGHT $4
 fi
 # "fit": this car and cockpit window have numbers for the fit to dials.
-if [ -n "$FIT_HERE" ]; then HAS="$HAS fit"; page_line CLUSTERMAP_FIT_DIALS ${FIT:-0}; fi
+if [ -n "$FIT_HERE" ]; then HAS="$HAS fit"; fi
+page_line CLUSTERMAP_FIT_DIALS $FIT
+# Whose numbers these are, for scripts/share_line.sh, with the numbers: once
+# the page changes one, they are the owner's.
+if [ -n "$FIT_CLASSIC" ]; then SIZES_FROM=index; fi
+case "$CONF_DPI$CONF_INSETS" in autoauto|auto|'') ;; *) SIZES_FROM=own ;; esac
+set -- `sed -n 's/^GAL_SECONDARY_DPI=\([^ 	]*\).*$/\1/p' "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null | sed -n 1p` \
+    `sed -n 's/^GAL_SECONDARY_INSETS=\([^ 	]*\).*$/\1/p' "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null | sed -n 1p`
+page_line CLUSTERMAP_SIZES_FROM $SIZES_FROM:${1:-}:${2:-}
 page_line CLUSTERMAP_CARPLAY $CARPLAY_OK
 if [ "$CARPLAY_OK" -eq 1 ]; then
     page_line CLUSTERMAP_CARPLAY_VIEW ${CP_VIEW:-iphone}
@@ -2694,6 +2730,9 @@ if [ "$ON_UNIT" != 1 ]; then
         echo "WARNING: could not keep a copy of the installer on the unit; some rows of the settings page will say so." >&2
     fi
 fi
+
+echo "Numbers to share (settings page, or this line):"
+sh "$CARD_ROOT/scripts/share_line.sh" "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" || :
 
 # The install is complete: remember which package and which card file it
 # was, for the settings comparison at the next install. Not earlier, so a

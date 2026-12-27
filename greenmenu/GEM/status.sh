@@ -23,6 +23,8 @@ if [ -r "$UC" ]; then
     echo "CarPlay (ClusterMapCarPlay):"
     show_keys CLUSTERMAP_CARPLAY CLUSTERMAP_CARPLAY_VIEW CLUSTERMAP_CARPLAY_CARD_POSITION CLUSTERMAP_CARPLAY_HIDE_NAV
 fi
+echo "Numbers to share:"
+sh "$PKG/scripts/share_line.sh" "$UC" || :
 echo "Hardware decoder libraries:"
 hw_libs
 # The program column only: a grep of the whole list finds the grep itself.
