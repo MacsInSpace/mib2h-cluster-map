@@ -446,28 +446,29 @@ static bool badge_conf_key(const char* key, const char* val) {
  * out goes back to its default) and the badge drawn anew. Only that file, the
  * one the menu writes: this runs in the drawing loop, also with the badge off,
  * and a slow SD card must not hold up the picture. The decoder's own settings
- * still count from the next phone connection. */
+ * still count from the next phone connection. True when they
+ * were read again: the route tile (player/route_tile.h) then reads its own. */
 #define BADGE_CONF_US 2000000ULL
 #ifndef BADGE_CONF_FILE
 #define BADGE_CONF_FILE "/eso/lib/gal_dualscreen/gal_dualscreen.conf"
 #endif
 static uint64_t g_badgeConfAtUs = 0, g_badgeConfSig = 0;
 
-static void badge_conf_reload(uint64_t nowUs) {
+static bool badge_conf_reload(uint64_t nowUs) {
     if (g_badgeConfAtUs && nowUs - g_badgeConfAtUs < BADGE_CONF_US)
-        return;
+        return false;
     g_badgeConfAtUs = nowUs;
     struct stat st;
     if (stat(BADGE_CONF_FILE, &st) != 0)
-        return;                                       /* just being replaced: the next look */
+        return false;                                 /* just being replaced: the next look */
     uint64_t sig = (uint64_t)st.st_mtime * 1000003ULL + (uint64_t)st.st_size;
     if (g_badgeConfSig == 0 || sig == g_badgeConfSig) {
         g_badgeConfSig = sig;                         /* the first look: as read at start */
-        return;
+        return false;
     }
     FILE* f = fopen(BADGE_CONF_FILE, "r");
     if (!f)
-        return;
+        return false;
     g_badgeConfSig = sig;
     g_badgeOn = false; g_badgeStyle = BADGE_TEXT; g_badgeSize = 0;
     g_badgeLeft = g_badgeRight = g_badgeTop = g_badgeBottom = -1;
@@ -492,6 +493,7 @@ static void badge_conf_reload(uint64_t nowUs) {
     g_badgeWhere[0] = -1;
     LOG("speed badge: settings read again: %s, %s, red %s (over +%d)", g_badgeOn ? "on" : "off",
         g_badgeStyle == BADGE_CIRCLE ? "circle" : "text", g_badgeRed ? "on" : "off", g_badgeOver);
+    return true;
 }
 
 /* How bright the map is where the badge goes (0-255): the middle of a 3 x 3

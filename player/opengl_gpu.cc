@@ -849,6 +849,7 @@ static void nvss_ask_keyframe(int how) {
         how == NR_ASK_FOCUS ? "focus grant" : "UiConfig", g_nr.asks, g_nr.ask_max, T_ARGS(now_us()));
 }
 static bool g_badgeOn = false;            /* CLUSTERMAP_SPEED_BADGE (player/badge.h) */
+static bool g_routeOn = false;            /* CLUSTERMAP_ROUTE_TILE (player/route_tile.h) */
 
 #ifdef __QNX__
 struct NvssOpenParams { uint32_t output, reserved; uint8_t priority, useLayer, layer, pad; uint32_t buffers, r2, r3; };
@@ -979,6 +980,8 @@ static bool nvss_open(int frameW, int frameH, int windowW, int windowH,
     g_nvssActive = true;
     if (g_badgeOn)
         LOG("speed badge: not drawn, this decoder draws straight to the cockpit (GAL_PLAYER_NVSS_DIRECT=0 lets the player draw it)");
+    if (g_routeOn)
+        LOG("route tile: not drawn, this decoder draws straight to the cockpit (GAL_PLAYER_NVSS_DIRECT=0 lets the player draw it)");
     return true;
 }
 
@@ -1643,6 +1646,7 @@ static void check_program(GLuint prog, const char* name) {
 #include "splash.h"
 #include "badge.h"
 #include "picture.h"
+#include "route_tile.h"
 
 void InitGL() {
     GLuint vs = glCreateShader(GL_VERTEX_SHADER);
@@ -2620,6 +2624,8 @@ static void load_player_config() {
             } else if (strcmp(key, "CLUSTERMAP_SPLASH") == 0) {
                 /* 0: no start-up splash (player/splash.h). */
                 g_splashOn = atoi(val) != 0;
+            } else if (route_conf_key(key, val)) {
+                /* CLUSTERMAP_ROUTE_TILE*: player/route_tile.h, read again live there. */
             } else if (badge_conf_key(key, val)) {
                 /* CLUSTERMAP_SPEED_BADGE*: player/badge.h, read again live there. */
             } else if (strcmp(key, "CLUSTERMAP_HD_RECOVERY") == 0) {
@@ -3321,8 +3327,10 @@ int main(int argc, char* argv[]) {
                     LOGE("render: SHADER PATH FAILED -- GPU YUV requires shaders! (Screen is blank)");
             }
             splash_draw(windowWidth, windowHeight, now_us());
-            badge_conf_reload(now_us());
+            bool confChanged = badge_conf_reload(now_us());
             badge_draw(windowWidth, windowHeight, now_us());
+            route_conf_reload(confChanged);
+            route_draw(windowWidth, windowHeight, now_us());
 
 #ifdef __QNX__
             if (!eglSwapBuffers(eglDisplay, eglSurface)) {

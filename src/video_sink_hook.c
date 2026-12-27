@@ -13,6 +13,7 @@
 #include "firmware_profiles.h"
 #include "nav_translate.h"
 #include "nav_rgd.h"
+#include "nav_route.h"
 #include "video_insets_payload.h"
 
 #include <dlfcn.h>
@@ -251,9 +252,86 @@ static void rgd_message(const unsigned char *m, unsigned n)
                       g_rgd.dist_m, g_rgd.dist_present, (unsigned)strlen(g_rgd.road));
 }
 
+/*
+ * Route data for the player's route tile (src/nav_route.c,
+ * player/route_tile.h): every 1.6+ NavigationStatus message, before the
+ * translation, rewrites /tmp/clustermap-route.state. On with
+ * GAL_NAV_ROUTE_STATE=1: the hook's environment holds only the settings'
+ * GAL_ keys (gal_hook.c), so the tile's own CLUSTERMAP_ROUTE_TILE never
+ * reaches it; the installer and the green menu's switch set both. Deleted at
+ * the start of the next Android Auto session and when gal exits. The messages
+ * hold road names and the destination's address: never log them raw.
+ */
+static nav_route g_route;
+static int g_route_enabled = -1;
+static int g_route_wrote;
+
+static int route_enabled(void)
+{
+    if (g_route_enabled < 0) {
+        const char *v = getenv("GAL_NAV_ROUTE_STATE");
+        g_route_enabled = (v != NULL && strcmp(v, "1") == 0) ? 1 : 0;
+        nav_route_reset(&g_route);
+        if (g_route_enabled)
+            gal_hook_logf("event=nav.route enabled=1 path=%s aap_minor=%u", NAV_ROUTE_PATH, gal_hook_aap_minor());
+        if (g_route_enabled && gal_hook_aap_minor() < 6u)
+            gal_hook_logf("event=nav.route warning=minor_below_6 aap_minor=%u note=the_phone_sends_no_route_data_below_1.6",
+                          gal_hook_aap_minor());
+    }
+    return g_route_enabled;
+}
+
+static void route_forget(const char *why)
+{
+    nav_route_reset(&g_route);
+    if (!g_route_wrote) return;
+    g_route_wrote = 0;
+    gal_hook_logf("event=nav.route action=remove why=%s result=%d", why,
+                  nav_rgd_remove(NAV_ROUTE_PATH));
+}
+
+static void route_message(const unsigned char *m, unsigned n)
+{
+    static unsigned long writes, failures, logged;
+    static char last_eta[NAV_ROUTE_SHORT_MAX];
+    static int last_type = -2, last_active = -1;
+    static unsigned last_steps = 0xffffffffu;
+    char text[512];
+    unsigned len, id;
+    int then_type;
+    if (!route_enabled() || m == NULL || n < 2u) return;
+    id = ((unsigned)m[0] << 8) | m[1];
+    if (nav_route_feed(&g_route, m, n) < 0) return;
+    len = nav_route_format(&g_route, text, sizeof text);
+    if (len >= sizeof text) return;
+    /* Every message: the file's age is the phone's, the player's sign of a route. */
+    if (nav_rgd_write(NAV_ROUTE_PATH, text, len) != 0) {
+        if (++failures <= 5ul) gal_hook_logf("event=nav.route action=write result=failed n=%lu", failures);
+        return;
+    }
+    g_route_wrote = 1;
+    ++writes;
+    then_type = g_route.then_present ? (int)g_route.then_type : -1;
+    if ((g_route.active != last_active || then_type != last_type || g_route.steps != last_steps ||
+         strcmp(g_route.eta, last_eta) != 0) && logged < 300ul) {
+        ++logged;
+        gal_hook_logf("event=nav.route seq=%u msg=0x%04x active=%d status=%d left_s=%ld dest_m=%ld units=%u eta_len=%u steps=%u then=%d/%u/%u writes=%lu",
+                      g_route.seq, id, g_route.active, g_route.status,
+                      g_route.left_present ? (long)g_route.left_s : -1L,
+                      g_route.dest_present ? (long)g_route.dest_m : -1L, g_route.dest_units,
+                      (unsigned)strlen(g_route.eta), g_route.steps, then_type, g_route.then_exit,
+                      g_route.then_angle, writes);
+    }
+    last_active = g_route.active;
+    last_type = then_type;
+    last_steps = g_route.steps;
+    memcpy(last_eta, g_route.eta, sizeof last_eta);
+}
+
 void gal_nav_rgd_exit(void)
 {
     rgd_forget("gal_exit");
+    route_forget("gal_exit");
 }
 
 typedef void (*unexpected_fn)(void *, unsigned char);
@@ -1145,7 +1223,10 @@ int _ZN11GalReceiver15registerServiceEP20ProtocolEndpointBase(void *receiver,
         gal_hook_logf("event=service.class service=%u vtable=0x%08x class=%s result=%d",
                       id, (unsigned)vt, name, result);
         /* A new session: the last one's route is over. */
-        if (strstr(name, "NavigationStatus") != NULL) rgd_forget("new_session");
+        if (strstr(name, "NavigationStatus") != NULL) {
+            rgd_forget("new_session");
+            route_forget("new_session");
+        }
     }
     if (primary) {
         g_primary_sink = endpoint;
@@ -2740,6 +2821,12 @@ void _ZN13MessageRouter12routeMessageEhRK10shared_ptrI8IoBufferE(
         if (m != NULL && nbytes >= 2u) {
             unsigned id = ((unsigned)m[0] << 8) | m[1];
             g_channel_last_id[channel] = (unsigned short)id;
+            /* The phone's answer on the version, for the route tile, which
+             * needs 1.6 or later: major, minor and status, two bytes each. */
+            if (g_route_enabled != 0 && channel == 0u && id == 0x0002u && nbytes >= 8u && route_enabled())
+                gal_hook_logf("event=aap.version_response phone=%u.%u status=%u claimed_minor=%u",
+                              ((unsigned)m[2] << 8) | m[3], ((unsigned)m[4] << 8) | m[5],
+                              ((unsigned)m[6] << 8) | m[7], gal_hook_aap_minor());
             if (g_channel_traced[channel] < CHANNEL_TRACE_MESSAGES &&
                 channel != (unsigned char)g_secondary_service_id &&
                 !(g_primary_sink != NULL &&
@@ -2771,10 +2858,10 @@ void _ZN13MessageRouter12routeMessageEhRK10shared_ptrI8IoBufferE(
      * and answers -253 -- so the pictogram never updates while the map is
      * installed, and the arrows only work with the map uninstalled.
      *
-     * Translating the new pair into the old one has to start from the real
-     * bytes, which no capture has ever carried. Log the first few of each,
-     * then go quiet: these are small messages but they repeat for the whole
-     * of a route, and the log lives in RAM.
+     * Log the first few of each, then go quiet: these are small messages but
+     * they repeat for the whole of a route, and the log lives in RAM. Never
+     * the bytes: they spell out road names and the destination's address
+     * (CONTRIBUTING, rule 6).
      */
     if (strstr(g_service_class[channel], "NavigationStatus") != NULL &&
         (g_channel_last_id[channel] == 0x8006u ||
@@ -2783,22 +2870,11 @@ void _ZN13MessageRouter12routeMessageEhRK10shared_ptrI8IoBufferE(
         unsigned slot = g_channel_last_id[channel] == 0x8006u ? 0u : 1u;
         if (logged[slot] < 6u) {
             unsigned nb = 0u;
-            const unsigned char *m = (const unsigned char *)iobuffer_bytes(buffer, &nb);
-            /*
-             * Whole message, not a preview: 0x8006 runs to about 140 bytes
-             * and the road name sits well into it, so the 48-byte habit used
-             * elsewhere in this file would cut off the only field that
-             * identifies the rest. 256 bytes is 512 hex characters, which
-             * still fits hook_vlog's 768-byte message buffer with the
-             * prefix, and `bytes=` says whether anything was left out.
-             */
-            char hex[2 * 256 + 1];
-            if (m != NULL) {
+            if (iobuffer_bytes(buffer, &nb) != NULL) {
                 ++logged[slot];
-                hex_preview(m, nb < 256u ? nb : 256u, hex, sizeof hex);
-                gal_hook_logf("event=aap.nav_msg channel=%u msg_id=0x%04x bytes=%u n=%u hex=%s",
+                gal_hook_logf("event=aap.nav_msg channel=%u msg_id=0x%04x bytes=%u n=%u",
                               (unsigned)channel, g_channel_last_id[channel],
-                              nb, logged[slot], hex);
+                              nb, logged[slot]);
             }
         }
     }
@@ -2812,6 +2888,17 @@ void _ZN13MessageRouter12routeMessageEhRK10shared_ptrI8IoBufferE(
         unsigned nb = 0u;
         const unsigned char *m = (const unsigned char *)iobuffer_bytes(buffer, &nb);
         if (m != NULL) rgd_message(m, nb);
+    }
+    /*
+     * The route tile's data (route_message) from the messages as the phone
+     * sent them: the translation below keeps only the next turn of them.
+     */
+    if (g_route_enabled != 0 && strstr(g_service_class[channel], "NavigationStatus") != NULL &&
+        (g_channel_last_id[channel] == 0x8003u || g_channel_last_id[channel] == 0x8006u ||
+         g_channel_last_id[channel] == 0x8007u)) {
+        unsigned nb = 0u;
+        const unsigned char *m = (const unsigned char *)iobuffer_bytes(buffer, &nb);
+        if (m != NULL) route_message(m, nb);
     }
     /*
      * ...and translated into the old pair, so they are no longer lost
@@ -2845,20 +2932,18 @@ void _ZN13MessageRouter12routeMessageEhRK10shared_ptrI8IoBufferE(
             }
             if (n > 0 && (unsigned)n <= nb) {
                 /*
-                 * Every change of manoeuvre, as the phone sent it: the road
-                 * tests are about one roundabout or "continue" step in a
-                 * drive, and the first dozen messages never reach it.
+                 * Every change of manoeuvre: the road tests are about one
+                 * roundabout or "continue" step in a drive, and the first
+                 * dozen messages never reach it. Not the bytes, as above.
                  */
                 if (t->to_id == 0x8004u) {
                     static unsigned last_event = 0xffffffffu, last_side, last_road;
                     static unsigned long changes;
                     if ((t->event != last_event || t->side != last_side ||
                          t->road_len != last_road) && changes < 200ul) {
-                        char hex[2 * 240 + 1];
                         ++changes;
-                        hex_preview(m, nb < 240u ? nb : 240u, hex, sizeof hex);
-                        gal_hook_logf("event=nav.step n=%lu from=0x%04x event=%u side=%u road_len=%u bytes=%u hex=%s",
-                                      changes, t->from_id, t->event, t->side, t->road_len, nb, hex);
+                        gal_hook_logf("event=nav.step n=%lu from=0x%04x event=%u side=%u road_len=%u bytes=%u",
+                                      changes, t->from_id, t->event, t->side, t->road_len, nb);
                     }
                     last_event = t->event;
                     last_side = t->side;

@@ -8,7 +8,9 @@
 #    nothing from an update that is not valid or a recommended speed;
 #  - km/h and mph between the sign's unit and the badge's;
 #  - the camera's sign before the navigation's;
-#  - all three navigation attributes let go when the badge goes off.
+#  - all three navigation attributes let go when the badge goes off;
+#  - the car's clock for the route tile (CarClock): written only while it
+#    listens, let go and its file removed when the tile goes off.
 #
 #   tests/speedbadge_logic_test.sh [ClusterMapSpeed.jar]
 set -euo pipefail
@@ -30,6 +32,17 @@ import java.lang.reflect.*;
 import java.net.*;
 
 public class Run {
+    /* The clock as the car sends it (ClockTime), and the listener's call. */
+    public static class Clock {
+        public int hours = 18, minutes = 26, seconds = 5;
+        public float timeZone = 2f;
+        public boolean summerTime = false;
+    }
+
+    public interface ClockListener {
+        void updateClockTime(Clock c, int valid);
+    }
+
     static int fails;
     static ClassLoader stock;
 
@@ -71,7 +84,7 @@ public class Run {
                 .getConstructor(int.class, int.class, int.class).newInstance(limit, type, unit);
     }
 
-    public static void main(String[] a) throws Exception {
+    public static void main(String[] a) throws Throwable {
         System.setProperty("clustermap.speedbadge.log", a[2]);
         stock = new URLClassLoader(new URL[] {new java.io.File(a[0]).toURI().toURL()}, ClassLoader.getPlatformClassLoader());
         URLClassLoader jar = new URLClassLoader(new URL[] {new java.io.File(a[1]).toURI().toURL()}, stock) {
@@ -164,6 +177,31 @@ public class Run {
         unsubscribe.invoke(badge);
         check("off lets go of 2, 3 and 4", get(dsi, "calls").toString().trim(), "clear 2 clear 3 clear 4");
         check("off forgets the limit", get(badge, "signLimit"), 0);
+
+        // The route tile's car clock: nothing written while the tile is off.
+        java.io.File clock = new java.io.File(a[2] + ".clock");
+        System.setProperty("clustermap.carclock.state", clock.getPath());
+        System.setProperty("clustermap.carclock.log", a[2] + ".clocklog");
+        Class<?> cc = jar.loadClass("local.clustermap.CarClock");
+        Constructor<?> ccNew = cc.getDeclaredConstructor();
+        ccNew.setAccessible(true);
+        InvocationHandler car = (InvocationHandler) ccNew.newInstance();
+        Method tick = ClockListener.class.getMethod("updateClockTime", Clock.class, int.class);
+        Object[] now = {new Clock(), 1};
+        car.invoke(null, tick, now);
+        check("tile off: the clock is not written", clock.exists(), false);
+        Object clockDsi = stock.loadClass("org.dsi.ifc.base.DSIBase").getDeclaredConstructor().newInstance();
+        set(car, "dsi", clockDsi);
+        car.invoke(null, tick, now);
+        check("tile on: the clock is written", clock.exists()
+                && new String(java.nio.file.Files.readAllBytes(clock.toPath())).startsWith("18 26 5 2.0 0 "), true);
+        Method off = cc.getDeclaredMethod("unsubscribe");
+        off.setAccessible(true);
+        off.invoke(null);
+        check("tile off again: the clock's calls let go", get(clockDsi, "calls").toString().trim(), "clear 3 clear 7");
+        check("tile off again: its file is gone", clock.exists(), false);
+        car.invoke(null, tick, now);
+        check("tile off again: a late update writes nothing", clock.exists(), false);
 
         if (fails > 0) {
             System.out.println(fails + " failed");
