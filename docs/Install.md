@@ -108,6 +108,7 @@ the card, and the `UNINSTALL` marker on the card removes everything.
 | 2. Install cluster map | The same installer as route 1 |
 | 3. Save logs to SD | For a problem report. Before rebooting: logs are in RAM |
 | 4. Uninstall and restore original state | Full revert |
+| 5. Restart the unit | The whole unit, as holding the power button does. Save the logs first (3): a restart clears them. Not while M.I.B. or an install is busy |
 | ClusterMapAndroidAuto > 1, 2. Android Auto map ON / OFF | `GAL_DUALSCREEN_ENABLE`, for a wireless adapter that stops working with the map. Nothing is removed. Reconnect the phone |
 | ClusterMapAndroidAuto > 3, 4, 5. Follows the headlights / always light / always dark | `GAL_SECONDARY_UI_THEME`. Google Maps; older Waze stays dark. Reconnect the phone |
 | ClusterMapAndroidAuto > 6, 7, 8, 9. Picture: standard, sharper, 720p, 1080p | `CLUSTERMAP_FULL_FRAME`, `CLUSTERMAP_720P`, `CLUSTERMAP_1080P`. 720p and 1080p show the cockpit window's own pixels 1:1, only on a window larger than 800×480; 1080p needs the hardware decoder. Reconnect the phone |
