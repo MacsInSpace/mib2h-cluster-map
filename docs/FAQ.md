@@ -283,12 +283,31 @@ which has to be connected for the cockpit to show any map from the head unit.
 <details>
 <summary><a id="find-train"></a><b>How do I find my firmware train?</b></summary>
 
-After installing, the green menu **Status** screen shows it (hold MENU >
-`Testmode` > `Green Developer Menu` > `ClusterMap`). It is also the first
-thing in `ClusterMap/update_result.txt` after any install attempt, even one
-that installed nothing. "Software: 1367" under `Setup` > `System information`
-is a hint, not proof: two cars with the same number can have different
-trains.
+You can see it before installing anything. You are only looking: do not
+start an update. The train is a line such as `MHI2_ER_VWG13_P4521`; a number
+like "1367" is only a hint, because two cars with the same number can have
+different trains.
+
+**VW, SEAT and Skoda:** hold **MENU** for 3 to 5 seconds until the service
+menu opens (on a screen without real buttons, hold the MENU symbol). Choose
+**Software updates/versions** and read the **SW Train** line.
+
+**Audi:** from the main menu, hold both for about 5 seconds until the red
+menu opens, and look for the software version:
+
+| Console | Cars | Hold |
+|---|---|---|
+| Two up/down switches, the left one marked NAV/MAP | A4, A5, Q5, Q7, TT, R8, A3 from 2016 | **NAV/MAP** (left switch up) and **MEDIA** (right switch down) |
+| Four buttons around the knob | A6, A7 2015 to 2018, A3 2012 to 2016 | **BACK** and the **top left** button beside the knob |
+
+**Porsche:** Panamera 971: the **centre knob**, then **MEDIA**. Older PCM:
+**CAR**, then **MEDIA**.
+
+The [M.I.B. wiki](https://github.com/Mr-MIBonk/M.I.B._More-Incredible-Bash/wiki/%22hidden-menus%22---key-combinations)
+has pictures of the buttons. After any install attempt, even one that
+installed nothing, the train is also the first thing in
+`ClusterMap/update_result.txt` and on the green menu's **Status** screen.
+Can't find it? Choose "I don't know" in the issue form and add a photo.
 
 </details>
 
@@ -302,8 +321,9 @@ either:
 - **Port it yourself** with those files, which is the quickest way: see
   [Port your own car](../CONTRIBUTING.md#port-your-own-car). An AI assistant
   makes this far more approachable than it sounds.
-- **Send the files**: attach the zipped folder to an issue, or email it to
-  RS3WGN@gmail.com. A new unit needs a car test before it is called
+- **Send the files**: email the zipped folder to RS3WGN@gmail.com and open an
+  **Add my car** issue. Don't attach the folder there: it contains the car
+  maker's files. A new unit needs a car test before it is called
   supported, so expect a trial line to try first.
 
 </details>
