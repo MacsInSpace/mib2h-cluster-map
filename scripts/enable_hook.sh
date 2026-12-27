@@ -2753,7 +2753,7 @@ if [ "$ON_UNIT" != 1 ]; then
     fi
     if [ -z "$SUM_INFO" ]; then
         if train_has "$PROFILES" "$TRAIN" aacover; then SUM_INFO="off (CLUSTERMAP_AU37X_COVER=1 switches it on)"
-        elif [ "${INFO_OK:-0}" -eq 1 ]; then SUM_INFO="off (CLUSTERMAP_MUSIC_INFO=1 switches it on)"
+        elif [ "${INFO_OK:-0}" -eq 1 ] || train_has "$PROFILES" "$TRAIN" infok3342; then SUM_INFO="off (CLUSTERMAP_MUSIC_INFO=1 switches it on)"
         else SUM_INFO="not available on this firmware yet"
         fi
     fi

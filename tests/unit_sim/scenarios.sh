@@ -64,6 +64,9 @@ if [ $SUM_CP = $SUM_SAYS ]; then res summary.carplay PASS $SUM_CP; else res summ
 SUM_MT=no; if grep -q '^CLUSTERMAP_MEDIA_TEXT_TAB=1' /mnt/app/eso/lib/gal_dualscreen/gal_dualscreen.conf && sh $PKG/lsd_jar.sh loaded ClusterMapWheelZoom.jar; then SUM_MT=yes; fi
 SUM_SAYS=no; if grep -q '^Song info on the cockpit: on for CarPlay' /tmp/install.result; then SUM_SAYS=yes; fi
 if [ $SUM_MT = $SUM_SAYS ]; then res summary.media_tab PASS $SUM_MT; else res summary.media_tab FAIL "says $SUM_SAYS, unit has $SUM_MT"; fi
+if grep -q infok3342 $PKG/profiles.conf && case "`cat /net/rcc/dev/shmem/version.txt`" in *K3342*) true ;; *) false ;; esac; then
+    if grep -q '^Song info on the cockpit: o[nf]' /tmp/install.result; then res summary.k3342_info PASS -; else res summary.k3342_info FAIL "says song info is not available"; fi
+fi
 SUM_NI=no; if sh $PKG/lsd_jar.sh loaded NavActiveIgnore.jar && [ -s /mnt/app/eso/hmi/lsd/jars/NavActiveIgnore.jar ]; then SUM_NI=yes; fi
 SUM_SAYS=no; if grep -q '^When a route starts: the map should stay' /tmp/install.result; then SUM_SAYS=yes; fi
 if [ $SUM_NI = $SUM_SAYS ]; then res summary.route PASS $SUM_NI; else res summary.route FAIL "says $SUM_SAYS, unit has $SUM_NI"; fi
@@ -525,7 +528,11 @@ if [ -d /prev/ClusterMap ]; then
     fi
     : > "$PKG/UNINSTALL.txt"; run_update upgrade_un; rm -f "$PKG/UNINSTALL.txt"
     expect upgrade_un CLUSTERMAP_UNINSTALL_OK
-    snap /tmp/snapu2; same upgrade.uninstall_restores /tmp/snapu0 /tmp/snapu2; nohook upgrade_un.config
+    snap /tmp/snapu2
+    # lsd.sh.before_<jar> is the copy from before the last edit, so it changes
+    # with every edit on purpose; lsd.sh itself has to be the original again.
+    for u in 0 2; do grep -v 'lsd\.sh\.before_' /tmp/snapu$u > /tmp/snapu${u}r; done
+    same upgrade.uninstall_restores /tmp/snapu0r /tmp/snapu2r; nohook upgrade_un.config
     newcard /card
     run_update clean; expect clean CLUSTERMAP_INSTALL_OK
     snap /tmp/snapu3
