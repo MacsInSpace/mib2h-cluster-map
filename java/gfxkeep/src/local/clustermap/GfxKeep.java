@@ -521,17 +521,11 @@ public final class GfxKeep implements Runnable {
             } else if (!stockFrame5Verified && !stockFrame5MissLogged && req5 != -99 && req5 <= 0
                     && now - rgdSessionStartMs >= RGD_STOCK_VERIFY_MS) {
                 stockFrame5MissLogged = true;
-                if (cfgForceDirectPath) {
-                    stockFallbackTriggered = true;
-                    wantStockPath = false;
-                    log(now, sb("RGD stock path fallback: Frame 5 not active after ").append(now - rgdSessionStartMs)
-                            .append("ms (req5=").append(req5).append(", activeFrame=").append(readActiveNaviFrame(cs))
-                            .append("); switching to direct path for this drive").toString());
-                } else {
-                    log(now, sb("RGD stock path: Frame 5 not confirmed after ").append(now - rgdSessionStartMs)
-                            .append("ms (req5=").append(req5).append(", activeFrame=").append(readActiveNaviFrame(cs))
-                            .append("); staying on stock path (set CLUSTERMAP_RGD_PATH=direct to use direct)").toString());
-                }
+                stockFallbackTriggered = true;
+                wantStockPath = false;
+                log(now, sb("RGD stock path fallback: Frame 5 not active after ").append(now - rgdSessionStartMs)
+                        .append("ms (req5=").append(req5).append(", activeFrame=").append(readActiveNaviFrame(cs))
+                        .append("); switching to direct path for this drive").toString());
             }
         }
 
