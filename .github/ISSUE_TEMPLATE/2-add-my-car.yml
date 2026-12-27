@@ -9,6 +9,8 @@ body:
 
         Check [Is my car supported?](https://github.com/mib2h/mib2h-cluster-map/blob/main/docs/FAQ.md#supported) first. If your train is not there, install the latest release anyway: on firmware it does not know, it installs nothing and collects the files we need.
 
+        **Before you run the update, check that the car's own map appears on the cockpit if it has one.**
+
         **Do not attach the `porting_` folder here.** It contains the car maker's files. Email it to RS3WGN@gmail.com.
 
         **Units whose train starts with `MST2_` or `MHI2Q_`, MIB3 and MH2P are not supported:** see [other units](https://github.com/mib2h/mib2h-cluster-map/blob/main/docs/FAQ.md#other-units).
