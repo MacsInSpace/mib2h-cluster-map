@@ -327,7 +327,7 @@ python3 -I tools/supported_cars.py --check > /tmp/guard23.txt 2>&1 ||
 rm -f /tmp/guard23.txt
 
 # 24. Up to v1.2.24 the update gave the installer 30 s; past it the unit
-#     probably shows error 113 (#340, #348). And P3634 got a train line without
+#     probably shows error 113 (#348). And P3634 got a train line without
 #     navignore, which switched off the NavActiveIgnore it had as an unlisted
 #     A6/A7, so the map went at every route (rule 23).
 MAXT=`sed -n 's/^FinalScriptMaxTime = "\([0-9]*\)".*/\1/p' tools/make_metainfo.py`
