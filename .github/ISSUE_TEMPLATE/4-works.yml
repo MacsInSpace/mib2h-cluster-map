@@ -87,6 +87,18 @@ body:
         - 'Both'
     validations:
       required: false
+  - type: dropdown
+    id: connection
+    attributes:
+      label: 'Connection'
+      description: 'Choose every way you tried.'
+      multiple: true
+      options:
+        - 'Cable'
+        - 'Wireless adapter'
+        - 'mib2h-wireless direct (no adapter)'
+    validations:
+      required: true
   - type: input
     id: version
     attributes:
