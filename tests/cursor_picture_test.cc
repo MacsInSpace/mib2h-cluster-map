@@ -1,9 +1,10 @@
 /*
  * The cockpit picture's brightness for the touchpad cursor's automatic look
  * (player/picture.h), on a host: the mean of its grid, light from 130 and
- * dark again from 100 (in between it stays), measured at most every 0.5 s,
- * and the file the cursor reads, "<1 light, 0 dark> <mean>", written when it
- * changes and at least every 2 s; nothing from a picture too small.
+ * dark again from 100 (in between it stays), measured every 2 s for as long
+ * as pictures come, and the file the cursor reads, "<1 light, 0 dark> <mean>",
+ * written each time; nothing from a picture too small, and nothing at all
+ * with the cursor off.
  *
  * It writes /tmp/clustermap-picture.theme (the path the cursor reads) and
  * removes it.
@@ -52,6 +53,12 @@ static int file(int* mean) {
 int main() {
     int mean;
     unlink(PICTURE_FILE);
+    frame(200);
+    frame(20);
+    check("the cursor off (as shipped): nothing written", file(&mean), -1);
+    check("and nothing measured", g_pictureAtUs == 0 && g_pictureLight == -1, 1);
+
+    g_pictureOn = true;
     picture_note(g_y, 16, 8, g_now);
     check("a picture smaller than the grid: nothing", file(&mean), -1);
 
@@ -67,21 +74,25 @@ int main() {
     frame(130);
     check("130: light", file(&mean), 1);
 
-    /* At most every 0.5 s: a picture right after is not measured. */
+    /* At most every 2 s: a picture right after is not measured. */
     memset(g_y, 10, sizeof(g_y));
     picture_note(g_y, 800, 480, g_now + PICTURE_EVERY_US / 2);
-    check("a picture 0.25 s later is not measured", file(&mean), 1);
+    check("a picture 1 s later is not measured", file(&mean), 1);
 
-    /* Unchanged, the file is written again every 2 s so the cursor sees it fresh. */
+    /* Unchanged, the file is written again so the cursor sees it fresh. */
     unlink(PICTURE_FILE);
     frame(200);
-    check("unchanged within 2 s: not written", file(&mean), -1);
-    g_now += PICTURE_HEARTBEAT_US;
-    picture_note(g_y, 800, 480, g_now);
     check("unchanged after 2 s: written again", file(&mean), 1);
 
+    /* A long drive into the evening: still followed. */
+    for (int i = 0; i < 5000; i++) frame(200);
+    frame(40);
+    check("night after hours of day: dark", file(&mean), 0);
+    frame(200);
+    check("and day again: light", file(&mean), 1);
+
     /* The mean is of the grid's points, spread over the picture. */
-    g_now += PICTURE_HEARTBEAT_US;
+    g_now += PICTURE_EVERY_US;
     for (int r = 0; r < 480; r++)
         memset(g_y + r * 800, r < 240 ? 255 : 0, 800);
     picture_note(g_y, 800, 480, g_now);
