@@ -26,6 +26,7 @@ GREEN_ONLY = {
     'full_frame_720p.sh': 'on the page as CLUSTERMAP_PICTURE',
     'full_frame_1080p.sh': 'on the page as CLUSTERMAP_PICTURE',
     'restart.sh': 'on the page as the installed soft_restart.sh',
+    'reboot.sh': 'restarts the whole unit, no setting; the power button does the same',
     'speed_badge_circle.sh': 'on the page as CLUSTERMAP_SPEED_BADGE_STYLE',
     'speed_place_top_left.sh': 'on the page as the CLUSTERMAP_SPEED_BADGE_LEFT, _RIGHT, _TOP and _BOTTOM rows',
     'speed_place_top_right.sh': 'on the page as the CLUSTERMAP_SPEED_BADGE_LEFT, _RIGHT, _TOP and _BOTTOM rows',
