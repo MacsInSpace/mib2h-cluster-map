@@ -94,7 +94,7 @@ switching on: see [Features](Features.md).
 | `MHI2_ER_AU62x_K3331` | Q7 | Should work | Should work | Needs a setting |  |  |
 | `MHI2_US_AU62x_P5125` | Q7 (US) | Should work | Should work | Needs a setting |  |  |
 | `MHI2_US_AU62x_P5181` | Q7 (US) | Should work | Should work | Needs a setting |  |  |
-| `MHI2_ER_AU57x_K3663` | A6, A7, RS7 C7.5 | **Works** | **Works** | Yes | CarPlay wheel zoom | [#68](https://github.com/mib2h/mib2h-cluster-map/issues/68), [#140](https://github.com/mib2h/mib2h-cluster-map/issues/140), [#147](https://github.com/mib2h/mib2h-cluster-map/issues/147) |
+| `MHI2_ER_AU57x_K3663` | A6, A7, RS7 C7.5 | **Works** | **Works** | Yes | CarPlay song title, CarPlay wheel zoom | [#68](https://github.com/mib2h/mib2h-cluster-map/issues/68), [#140](https://github.com/mib2h/mib2h-cluster-map/issues/140), [#147](https://github.com/mib2h/mib2h-cluster-map/issues/147) |
 | `MHI2_ER_AU57x_P3634` | A6 C7.5 | **Works** | **Works** | Yes |  | [#158](https://github.com/mib2h/mib2h-cluster-map/issues/158), [#204](https://github.com/mib2h/mib2h-cluster-map/issues/204), [#230](https://github.com/mib2h/mib2h-cluster-map/issues/230) |
 | `MHI2_ER_AU57x_P3236` | A6, A7 C7.5 | **Works** | Not known | Yes |  | [#127](https://github.com/mib2h/mib2h-cluster-map/issues/127) |
 | `MHI2_US_AU57x_K3341` | A7 C7.5 (US) | **Works** | **Works** | Yes |  |  |
