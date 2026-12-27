@@ -893,6 +893,8 @@ if [ "$PIC_DEC" = hw ] && frame_hd_ok "$MAP_W" "$MAP_H" 1920 1080; then PIC_FITS
 #             owner switched the CarPlay map off: the row must stay)
 #   insets    insets per cockpit view are set
 #   routefix  NavActiveIgnore can be added and taken out here (worked out below)
+#   ownjava   this unit takes the own features' jars (the speed over the map,
+#             the touchpad cursor, the soft keys); worked out with them below
 HAS=
 if [ "$PIC_DEC" = hw ] || train_has "$PROFILES" "$TRAIN" hwdecode; then HAS="$HAS hwdecode"; fi
 if train_has "$PROFILES" "$TRAIN" arrows; then HAS="$HAS arrows"; fi
@@ -2257,8 +2259,9 @@ for OWN_F in start:-:ClusterMapStart.jar $OWN_FEATURES; do
     elif [ -f "$OWN_MARKER" ] && sh "$CARD_ROOT/lsd_jar.sh" loaded $OWN_JAR; then
         # Switched off, not for this unit or not in this package any more:
         # taken out, only where this installer put it.
+        # The file goes too: it is this package's own and on the card.
         if sh "$CARD_ROOT/lsd_jar.sh" remove $OWN_JAR; then
-            if mount -uw /mnt/app 2>/dev/null; then rm -f "$OWN_MARKER"; mount -ur /mnt/app 2>/dev/null || true; fi
+            if mount -uw /mnt/app 2>/dev/null; then rm -f "$OWN_MARKER" /mnt/app/eso/hmi/lsd/jars/$OWN_JAR /mnt/app/eso/hmi/lsd/jars_off/$OWN_JAR; mount -ur /mnt/app 2>/dev/null || true; fi
             echo "Own features: $OWN_JAR taken out."
         else
             echo "WARNING: could not remove $OWN_JAR; lsd.sh is unchanged." >&2
@@ -2268,7 +2271,7 @@ done
 if [ -n "$OWN_ADDED" ]; then
     echo "Own features: $OWN_ADDED added for $OWN_ASKED (checked against this unit's interface); they start after the reboot."
 elif [ -z "$OWN_ASKED" ]; then
-    echo "Own features: none switched on, nothing added (the speed: ClusterMap > ClusterMapSpeed; the cursor: ClusterMap > ClusterMapTouchpad; the soft keys: CLUSTERMAP_SOFTKEY_DPAD=1 on the card; then install again)."
+    echo "Own features: none switched on, nothing added (the speed: ClusterMap > ClusterMapSpeed; the cursor: ClusterMap > ClusterMapTouchpad; the soft keys: ClusterMap > ClusterMapWheelKeys; then install again)."
 elif [ "$OWN_FITS" != 1 ]; then
     echo "Own features: not added for $OWN_ASKED, this unit's interface (lsd.jxe, ${OWN_LSD:-unreadable} bytes, $TRAIN) is not one they were checked against."
 elif [ "$OWN_CAN" != 1 ]; then
@@ -2613,6 +2616,7 @@ if [ -r "$CARD_ROOT/lsd_jar.sh" ] && [ "$NAVIGNORE_NEVER" -eq 0 ] && [ "$AU57X_U
         page_line CLUSTERMAP_ADD_NAVIGNORE 1; HAS="$HAS routefix"
     fi
 fi
+if [ "$OWN_FITS" = 1 ] && [ "$OWN_CAN" = 1 ]; then HAS="$HAS ownjava"; fi
 HAS=${HAS# }
 PAGE_OK=0
 if mount -uw "$APP_MOUNT" 2>/dev/null; then

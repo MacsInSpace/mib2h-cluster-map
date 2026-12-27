@@ -154,7 +154,8 @@ The speed comes through the package's own `ClusterMapSpeed.jar`, started by
 `ClusterMapStart.jar` (one stock Android Auto class, as stock otherwise).
 The install adds both only while `CLUSTERMAP_SPEED_BADGE=1`: switch the
 badge on in the green menu (or set the line on the card), then install and
-reboot once; with it off, an install takes them out again. Only on the
+reboot once (on the [settings page](SettingsPage.md) the switch does the
+install itself); with it off, an install takes them out again. Only on the
 interfaces (`lsd.jxe`) they were checked against, the ones that have the
 stock class: **A6/A7 C7.5 K3663** (car-tested),
 A6 C7.5 P3634, US AU57x K3341, CN AU57x K1006, AUG22 K3346 and P3241
@@ -657,7 +658,8 @@ phone has to be told the car has a touchscreen, or it ignores the taps. That
 happens only when the unit starts, so **reboot after switching it on or
 off**. Its jar, `ClusterMapAaTouch.jar`, is started by `ClusterMapStart.jar`.
 The install adds both only while this (or `CLUSTERMAP_AA_INPUT_LOG`) is
-`1`, so switching it on takes one install and a reboot; with it off, an
+`1`, so switching it on takes one install and a reboot (the
+[settings page](SettingsPage.md) does the install itself); with it off, an
 install takes them out again. Only on the interfaces (`lsd.jxe`) they were
 checked against, the ones with the stock class; any other is skipped, and
 `update_result.txt` says why. Log:
@@ -993,7 +995,8 @@ bottom-right = RIGHT then DOWN. `0` or no line (the shipped default) keeps
 the stock soft key mapping (top-left/top-right as west/east soft keys,
 bottom two dropped). The knob and select press are unchanged. While on,
 presses go to `/tmp/clustermap-softkeys.log` (at most 16 KiB; Save logs
-copies it).
+copies it). Green menu: `ClusterMapWheelKeys` 13 / 14, then install and
+reboot; on the [settings page](SettingsPage.md) the switch does the install.
 
 </details>
 

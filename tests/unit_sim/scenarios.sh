@@ -106,22 +106,24 @@ snap /tmp/snap1
 #    jar of v1.2.7: a loaded file was never refreshed). Backups are meant to
 #    stay as first written.
 $T/cut -c35- /tmp/snap0 > /tmp/files0
-STALE=
+# The list goes in a file: as one growing variable it crashed this shell version
+# ("Memory fault") on two trains, in this test only.
+: > /tmp/stale
 for f in `$T/cut -c35- /tmp/snap1`; do
     grep -q -x -F "$f" /tmp/files0 && continue
     # NavActiveIgnore.jar: a loaded one may be the owner's own (M.I.B. toolbox
     # installs the same patch) and is left alone on purpose.
     case "$f" in */NavActiveIgnore.jar|*/.aacluster_*|*.original|*.before_*|*.owner.conf|*.bak|*backup*) continue ;; esac
-    echo stale-test-junk >> "$f"; STALE="$STALE $f"
+    echo stale-test-junk >> "$f"; echo "$f" >> /tmp/stale
 done
 run_update reinstall; expect reinstall CLUSTERMAP_INSTALL_OK
 snap /tmp/snap2
 BAD=
-for f in $STALE; do
+for f in `cat /tmp/stale`; do
     a=`sum /tmp/snap1 "$f"`; b=`sum /tmp/snap2 "$f"`
     [ "$a" = "$b" ] || BAD="$BAD ${f##*/}"
 done
-if [ -z "$BAD" ]; then res reinstall.refreshes_files PASS "`echo $STALE | wc -w` files"; else res reinstall.refreshes_files FAIL "kept the old copy:$BAD"; fi
+if [ -z "$BAD" ]; then res reinstall.refreshes_files PASS "`cat /tmp/stale | wc -l | sed 's/ //g'` files"; else res reinstall.refreshes_files FAIL "kept the old copy:$BAD"; fi
 # and a plain second install changes nothing more
 run_update again; expect again CLUSTERMAP_INSTALL_OK
 snap /tmp/snap3
@@ -154,7 +156,7 @@ if [ -f $HC ]; then
     HN=`grep '^CLUSTERMAP_HAS=' $HC | wc -l | sed 's/ //g'`
     HV=`sed -n 's/^CLUSTERMAP_HAS=//p' $HC`
     HB=
-    for w in $HV; do case $w in hwdecode|arrows|carplay|insets|routefix) ;; *) HB="$HB $w" ;; esac; done
+    for w in $HV; do case $w in hwdecode|arrows|carplay|insets|routefix|ownjava) ;; *) HB="$HB $w" ;; esac; done
     if [ "$HN" = 1 ] && [ -z "$HB" ]; then res facts.line PASS "$HV"; else res facts.line FAIL "lines=$HN unknown=$HB"; fi
 fi
 # 4b. the settings page's picture writer, from the unit's own copy (mib-settings' mset.sh
@@ -251,6 +253,34 @@ if [ -f $AW ]; then
             res apply.arrows_out FAIL "`grep 'aacluster_tbt\|/VCAndroidAuto.jar$' /tmp/snapa | $T/tr '\n' ' '`"
         else res apply.arrows_out PASS -; fi ;;
     esac
+    # the add-ons with their own jar: in with the switch, out with it, the decoder's
+    # setting put back, and refused with nothing changed where they don't fit
+    OJ=/mnt/app/eso/hmi/lsd
+    # loaded: a line in lsd.sh, or the file where lsd.sh takes the whole jars folder
+    oj() {
+        if grep -q 'find \$BASE_DIR/lsd/jars' $OJ/lsd.sh; then [ -f $OJ/jars/$1 ]
+        else grep -v '^[ 	]*#' $OJ/lsd.sh | grep -q "/$1"; fi
+    }
+    for o in SPEED_BADGE:ClusterMapSpeed.jar AA_TOUCH_CURSOR:ClusterMapAaTouch.jar SOFTKEY_DPAD:ClusterMapSoftkeys.jar AA_INPUT_LOG:ClusterMapAaTouch.jar; do
+        ok=CLUSTERMAP_${o%%:*}; oj_=${o#*:}; OD=`pv GAL_PLAYER_NVSS_DIRECT`
+        case " `pv CLUSTERMAP_HAS` " in
+            *" ownjava "*)
+                aw own_${o%%:*}_1 $ok 1
+                if oj $oj_ && oj ClusterMapStart.jar; then res apply.own_${o%%:*}_in PASS -; else res apply.own_${o%%:*}_in FAIL "$oj_ not loaded"; fi
+                if [ $ok = CLUSTERMAP_SPEED_BADGE ]; then
+                    if [ "`pv GAL_PLAYER_NVSS_DIRECT`" = 0 ]; then res apply.own_direct PASS -; else res apply.own_direct FAIL "`pv GAL_PLAYER_NVSS_DIRECT`"; fi
+                fi
+                aw own_${o%%:*}_0 $ok 0
+                if oj $oj_ || [ -f $OJ/jars/$oj_ ] || [ -f $OJ/jars_off/$oj_ ] || [ -f $OJ/jars/ClusterMapStart.jar ]; then res apply.own_${o%%:*}_out FAIL "$oj_ or ClusterMapStart.jar left"; else res apply.own_${o%%:*}_out PASS -; fi
+                if [ $ok = CLUSTERMAP_SPEED_BADGE ]; then
+                    if [ "`pv GAL_PLAYER_NVSS_DIRECT`" = "${OD:-1}" ] && [ ! -f /mnt/app/eso/lib/gal_dualscreen/speed_badge_direct.mark ]; then res apply.own_direct_back PASS -
+                    else res apply.own_direct_back FAIL "now `pv GAL_PLAYER_NVSS_DIRECT`, was ${OD:-not set}"; fi
+                fi ;;
+            *)
+                aw own_${o%%:*}_refused $ok 1 no
+                if [ -f /mnt/app/eso/lib/gal_dualscreen/speed_badge_direct.mark ] || oj $oj_; then res apply.own_${o%%:*}_nothing FAIL "left behind"; else res apply.own_${o%%:*}_nothing PASS -; fi ;;
+        esac
+    done
     # the two reset buttons: back to exactly what the install worked out
     sh $MS/mset.sh set mib-cluster-map GAL_SECONDARY_DPI 201 > /tmp/gem_apply_dpi.out 2>&1
     sizes() { grep -E '^(GAL_SECONDARY_DPI|GAL_SECONDARY_INSETS|CLUSTERMAP_AA_[A-Z]*|CLUSTERMAP_CARPLAY_(SCALE|FRAME|FRAME_SCALE|INSETS|INSETS_PX|TOP|BOTTOM|LEFT|RIGHT))=' $1 | $T/sort; }
@@ -286,6 +316,20 @@ if [ -f $AW ]; then
     else res apply.undone FAIL "`$T/diff /tmp/snapw0.f /tmp/snapw1.f | grep '^[<>]' | $T/cut -c37- | $T/sort -u | head -5 | $T/tr '\n' ' '`"; fi
 else
     res apply FAIL "apply_setting.sh not on the unit"
+fi
+# 4d. an uninstall with the add-ons on takes their jars along, and nothing else stays of them
+if grep -q '^CLUSTERMAP_HAS=.*ownjava' $PC 2>/dev/null; then
+    cp $OWN /tmp/own4d.bak 2>/dev/null || : > /tmp/own4d.bak
+    for k in SPEED_BADGE AA_TOUCH_CURSOR SOFTKEY_DPAD; do echo "CLUSTERMAP_$k=1" >> $OWN; done
+    run_update ownon; expect ownon CLUSTERMAP_INSTALL_OK
+    OL=/mnt/app/eso/hmi/lsd
+    if [ -f $OL/jars/ClusterMapStart.jar ] && [ -f $OL/jars/ClusterMapSpeed.jar ] && [ -f $OL/jars/ClusterMapAaTouch.jar ] && [ -f $OL/jars/ClusterMapSoftkeys.jar ]; then res own.all_in PASS -
+    else res own.all_in FAIL "`ls $OL/jars | grep ClusterMap | $T/tr '\n' ' '`"; fi
+    : > "$PKG/UNINSTALL.txt"; run_update ownoff; rm -f "$PKG/UNINSTALL.txt"
+    OB=`ls $OL/jars $OL/jars_off 2>/dev/null | grep 'ClusterMap\(Start\|Speed\|AaTouch\|Softkeys\)' | $T/tr '\n' ' '`
+    if [ -z "$OB" ] && ! grep -q 'ClusterMapStart\|ClusterMapSpeed\|ClusterMapAaTouch\|ClusterMapSoftkeys' $OL/lsd.sh; then res own.uninstalled PASS -; else res own.uninstalled FAIL "left: $OB"; fi
+    run_update ownback; expect ownback CLUSTERMAP_INSTALL_OK
+    cp /tmp/own4d.bak $OWN; run_update ownplain; expect ownplain CLUSTERMAP_INSTALL_OK
 fi
 # 5. the green menu scripts, as the menu starts them
 for s in status opt_hw_on opt_hw_off opt_keepmap_on opt_keepmap_off opt_map_off opt_map_on opt_stats_on opt_stats_off \

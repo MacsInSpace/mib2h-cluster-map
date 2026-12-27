@@ -7,7 +7,8 @@
 #
 # Quick: what CarPlay shows and the two maps' offsets, a file or a line each,
 # read when the phone connects. Install: CarPlay on or off and its size, the
-# route map and the turn arrows run the unit's copy of the installer, with
+# route map, the turn arrows and the features with their own jar (the speed
+# over the map, the touchpad cursor, the soft keys) run the unit's copy of the installer, with
 # every check and backup of an install from the card; they need a restart.
 # The last line is what the page shows. Exit 0: done. Anything else: the
 # setting is as it was.
@@ -32,6 +33,7 @@ refuse() { echo "$1"; exit 1; }
 now() { sed -n "s/^$1=\\([^ 	]*\\)[ 	]*\$/\\1/p" "$CONF" 2>/dev/null | tail -1; }
 
 HOW=
+OWN_JAR=
 case "$KEY=$VAL" in
     CLUSTERMAP_CARPLAY_VIEW=iphone|CLUSTERMAP_CARPLAY_VIEW=full|CLUSTERMAP_CARPLAY_VIEW=map|CLUSTERMAP_CARPLAY_VIEW=card) HOW=view ;;
     CLUSTERMAP_CARPLAY_CARD_POSITION=iphone|CLUSTERMAP_CARPLAY_CARD_POSITION=left|CLUSTERMAP_CARPLAY_CARD_POSITION=right|CLUSTERMAP_CARPLAY_CARD_POSITION=top) HOW=view ;;
@@ -42,6 +44,11 @@ case "$KEY=$VAL" in
     CLUSTERMAP_CARPLAY=0|CLUSTERMAP_CARPLAY=1) HOW=install ;;
     CLUSTERMAP_ADD_NAVIGNORE=0|CLUSTERMAP_ADD_NAVIGNORE=1) HOW=install ;;
     CLUSTERMAP_KEEP_ARROWS=0|CLUSTERMAP_KEEP_ARROWS=1) HOW=install ;;
+    # The installer adds their jar when on and takes it out when off.
+    CLUSTERMAP_SPEED_BADGE=0|CLUSTERMAP_SPEED_BADGE=1) HOW=install; OWN_JAR=ClusterMapSpeed.jar ;;
+    CLUSTERMAP_AA_TOUCH_CURSOR=0|CLUSTERMAP_AA_TOUCH_CURSOR=1) HOW=install; OWN_JAR=ClusterMapAaTouch.jar ;;
+    CLUSTERMAP_AA_INPUT_LOG=0|CLUSTERMAP_AA_INPUT_LOG=1) HOW=install; OWN_JAR=ClusterMapAaTouch.jar ;;
+    CLUSTERMAP_SOFTKEY_DPAD=0|CLUSTERMAP_SOFTKEY_DPAD=1) HOW=install; OWN_JAR=ClusterMapSoftkeys.jar ;;
     # reset_aa_size.sh, reset_carplay_size.sh: the saved sizes and distances go,
     # and the installer works out this car's again.
     RESET_AA=1|RESET_CARPLAY=1) HOW=install ;;
@@ -198,6 +205,18 @@ case "$KEY" in
             CLUSTERMAP_CARPLAY_LEFT CLUSTERMAP_CARPLAY_RIGHT ;;
     *) conf_line "$OWNER" "$KEY" "$VAL" ;;
 esac || failed "Could not write the settings. Nothing changed."
+# The speed is drawn with OpenGL, so the unit's decoder must decode into memory
+# (GAL_PLAYER_NVSS_DIRECT=0), as in GEM/speed_badge_on.sh. The mark says that
+# this changed it, so switching the speed off puts it back.
+DIRECT_MARK="$PRELOAD_WRITE_DIR/speed_badge_direct.mark"
+MARK_NEW=0
+if [ "$KEY=$VAL" = CLUSTERMAP_SPEED_BADGE=1 ] && [ "`now GAL_PLAYER_NVSS_DIRECT`" != 0 ]; then
+    conf_line "$OWNER" GAL_PLAYER_NVSS_DIRECT 0 && : > "$DIRECT_MARK" ||
+        failed "Could not write the settings. Nothing changed."
+    MARK_NEW=1
+elif [ "$KEY=$VAL" = CLUSTERMAP_SPEED_BADGE=0 ] && [ -f "$DIRECT_MARK" ]; then
+    conf_line "$OWNER" GAL_PLAYER_NVSS_DIRECT 1 || failed "Could not write the settings. Nothing changed."
+fi
 sync
 # The installer only ever adds NavActiveIgnore; off takes out the one it added.
 LSD_DIR=/mnt/app/eso/hmi/lsd
@@ -232,12 +251,21 @@ elif [ "$KEY=$VAL" = CLUSTERMAP_CARPLAY=1 ] && ! grep libcarplay_cluster.so "$CO
     WHY="The CarPlay map was not installed: $WHY"
 elif [ "$KEY" != RESET_AA ] && [ "$KEY" != RESET_CARPLAY ] && [ "`now $KEY`" != "$VAL" ]; then
     WHY="The installer did not keep $KEY=$VAL."
+elif [ -n "$OWN_JAR" ] && [ "$VAL" = 1 ] && ! sh "$PKG/lsd_jar.sh" loaded $OWN_JAR; then
+    WHY=`sed -n 's/^Own features: not added/Not added/p' $OUT | tail -1`
+    WHY=${WHY:-"The installer did not add $OWN_JAR."}
 fi
 if [ -n "$WHY" ]; then
     put_back
+    if [ "$MARK_NEW" = 1 ]; then rm -f "$DIRECT_MARK"; fi
     CLUSTERMAP_ON_UNIT=1 sh "$PKG/enable_hook.sh" > $OUT.back 2>&1 ||
         refuse "Not changed, and putting the last settings back failed: install from the card. $WHY"
     refuse "$WHY"
+fi
+if [ "$KEY=$VAL" = CLUSTERMAP_SPEED_BADGE=0 ] && [ -f "$DIRECT_MARK" ]; then
+    app_rw
+    rm -f "$DIRECT_MARK"
+    sync
 fi
 case "$KEY" in
     RESET_AA) echo "Back to this car's tested values. Reconnect the phone to use them." ;;

@@ -322,6 +322,10 @@ if [ -r "$CARD_ROOT/lsd_jar.sh" ]; then
         if sh "$CARD_ROOT/lsd_jar.sh" remove $EXTRA_JAR; then
             mount -uw /mnt/app 2>/dev/null && {
                 rm -f "$EXTRA_MARKER"
+                case "$EXTRA_JAR" in
+                    ClusterMapSpeed.jar|ClusterMapAaTouch.jar|ClusterMapSoftkeys.jar|ClusterMapStart.jar)
+                        rm -f /mnt/app/eso/hmi/lsd/jars/$EXTRA_JAR /mnt/app/eso/hmi/lsd/jars_off/$EXTRA_JAR ;;
+                esac
                 mount -ur /mnt/app 2>/dev/null || true
             }
             echo "Removed $EXTRA_JAR, which the installer had added."

@@ -278,6 +278,14 @@ script
     value   sys 1 0x0100 "/fs/sda0/ClusterMap/GEM/wheelkeys_log.sh"
     label   "12. Log only (find a button's number, buttons as stock)"
 
+script
+    value   sys 1 0x0100 "/fs/sda0/ClusterMap/GEM/softkeys_on.sh"
+    label   "13. Soft keys around the knob = arrows ON (install, reboot)"
+
+script
+    value   sys 1 0x0100 "/fs/sda0/ClusterMap/GEM/softkeys_off.sh"
+    label   "14. Soft keys around the knob = stock (reboot)"
+
 ###########################################################################################
 screen ClusterMapMediaText ClusterMap
 

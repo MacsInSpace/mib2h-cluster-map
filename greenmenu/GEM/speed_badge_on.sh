@@ -13,7 +13,8 @@ case "$STYLE" in
     2) NAME="type 2, white circle" ;;
     *) STYLE=1; NAME="type 1, text" ;;
 esac
-MARK="$PKG/GEM/speed_badge_direct.mark"
+# on the unit, not the card: the settings page reads and writes it too
+MARK=/mnt/app/eso/lib/gal_dualscreen/speed_badge_direct.mark
 sh "$PKG/lsd_jar.sh" loaded ClusterMapSpeed.jar ||
     echo "Note: the speed badge's jar (ClusterMapSpeed.jar) is not loaded yet, so there is no speed to show. Install (ClusterMap > 2) and reboot."
 CONF=/mnt/app/eso/lib/gal_dualscreen/gal_dualscreen.conf
@@ -23,7 +24,9 @@ sh "$PKG/scripts/menu_switch.sh" CLUSTERMAP_SPEED_BADGE_STYLE "$STYLE" now "Spee
 if [ "$DIRECT" != 0 ]; then
     sh "$PKG/scripts/menu_switch.sh" GAL_PLAYER_NVSS_DIRECT 0 phone "Hardware decoder: decodes into memory, so the badge can be drawn (only matters with the hardware decoder)"
     if [ $? -eq 0 ]; then
+        mount -uw /mnt/app 2>/dev/null
         : > "$MARK"
+        mount -ur /mnt/app 2>/dev/null
     fi
 fi
 exit 0
