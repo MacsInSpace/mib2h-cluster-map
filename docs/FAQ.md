@@ -152,7 +152,9 @@ The details per make are below.
 <details>
 <summary>Audi (Harman/Tegra), <code>MHI2_ER_AU</code></summary>
 
-The update menu needs developer mode on Audi (see the
+The update starts from the red menu; the buttons for each console are under
+[How do I find my firmware train?](#find-train). Try it first: if it doesn't
+open, developer mode may be needed (see the
 [Install guide](Install.md#route-1-software-update)).
 
 - **A4 B9 `K3346`** (#14): 1440×455 cockpit window, context 72, both set by
@@ -288,6 +290,10 @@ start an update. The train is a line such as `MHI2_ER_VWG13_P4521`; a number
 like "1367" is only a hint, because two cars with the same number can have
 different trains.
 
+- **`MHI2_`**: this project. Check [Is my car supported?](#supported)
+- **`MST2_`, `MHI2Q_`** or anything else: not supported, see
+  [other units](#other-units).
+
 **VW, SEAT and Skoda:** hold **MENU** for 3 to 5 seconds until the service
 menu opens (on a screen without real buttons, hold the MENU symbol). Choose
 **Software updates/versions** and read the **SW Train** line.
@@ -300,8 +306,14 @@ menu opens, and look for the software version:
 | Two up/down switches, the left one marked NAV/MAP | A4, A5, Q5, Q7, TT, R8, A3 from 2016 | **NAV/MAP** (left switch up) and **MEDIA** (right switch down) |
 | Four buttons around the knob | A6, A7 2015 to 2018, A3 2012 to 2016 | **BACK** and the **top left** button beside the knob |
 
+The Q2 is probably like the later A3 (first row); not confirmed.
+
 **Porsche:** Panamera 971: the **centre knob**, then **MEDIA**. Older PCM:
 **CAR**, then **MEDIA**.
+
+The Audi and Porsche steps come from the M.I.B. wiki and we have not checked
+them on a car. If you try them, please post a photo of the screen that shows
+the train (cover the VIN).
 
 The [M.I.B. wiki](https://github.com/Mr-MIBonk/M.I.B._More-Incredible-Bash/wiki/%22hidden-menus%22---key-combinations)
 has pictures of the buttons. After any install attempt, even one that
