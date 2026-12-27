@@ -89,6 +89,16 @@ if [ "$MODE" = install ]; then
         echo >> "$RESULT"
         echo "Collecting files for porting instead..." >> "$RESULT"
         sh "$PKG/GEM/collect_for_porting.sh" >> "$RESULT" 2>&1
+        case "`grep 'Current train' /net/rcc/dev/shmem/version.txt 2>/dev/null`" in
+            *MHI2_*)
+                echo >> "$RESULT"
+                echo "WHAT TO DO NEXT" >> "$RESULT"
+                echo "  Nothing was installed: this firmware is not supported yet." >> "$RESULT"
+                echo "  1. Zip the porting_ folder from ClusterMap on the card and email it to" >> "$RESULT"
+                echo "     RS3WGN@gmail.com. Do not post it publicly." >> "$RESULT"
+                echo "  2. Open an Add my car issue with this file:" >> "$RESULT"
+                echo "     https://github.com/mib2h/mib2h-cluster-map/issues/new?template=2-add-my-car.yml" >> "$RESULT" ;;
+        esac
     fi
 fi
 echo "update_run: done, mode $MODE" >> /tmp/clustermap_final.txt

@@ -107,9 +107,12 @@ if train_supported; then
     if [ $RC -eq 0 ]; then
         refresh_menu
         echo "CLUSTERMAP_INSTALL_OK"
+        echo "This is free software. If you paid, ask for a refund. - macsinspace"
     else
         undo_failed
         echo "CLUSTERMAP_INSTALL_FAILED (code $RC). Read the messages above."
+        echo "What to do next: open an issue and attach this file (ClusterMap/update_result.txt):"
+        echo "  https://github.com/mib2h/mib2h-cluster-map/issues/new?template=1-problem.yml"
     fi
     [ $RC -eq 0 ] && echo "Hold the power button for 10 seconds to reboot the unit."
     exit 0
@@ -123,9 +126,12 @@ if tbt_supported; then
     if [ $RC -eq 0 ]; then
         refresh_menu
         echo "CLUSTERMAP_TURN_BY_TURN_OK"
+        echo "This is free software. If you paid, ask for a refund. - macsinspace"
         echo "Hold the power button for 10 seconds to reboot the unit."
     else
         echo "CLUSTERMAP_INSTALL_FAILED (code $RC). Read the messages above."
+        echo "What to do next: open an issue and attach this file (ClusterMap/update_result.txt):"
+        echo "  https://github.com/mib2h/mib2h-cluster-map/issues/new?template=1-problem.yml"
     fi
     exit 0
 fi

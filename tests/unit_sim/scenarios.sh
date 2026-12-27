@@ -53,6 +53,17 @@ if [ -f /unit/expect_refuse ]; then
     echo "SCENARIOS-DONE"; exit 0
 fi
 expect install CLUSTERMAP_INSTALL_OK
+# The plain summary agrees with what is on the unit, and "This is free" is the
+# line under the OK line.
+if [ "`grep -c 'IN PLAIN WORDS' /tmp/install.result`" = 1 ] && grep -q 'WHAT TO DO NEXT' /tmp/install.result; then res summary.there PASS -
+else res summary.there FAIL "no summary, or more than one"; fi
+if sed -n '/^CLUSTERMAP_INSTALL_OK/{n;p;}' /tmp/install.result | grep -q '^This is free'; then res summary.free PASS -; else res summary.free FAIL "not under the OK line"; fi
+SUM_CP=no; if grep -q 'libcarplay_cluster.so' /mnt/system/etc/eso/production/smartphone_integrator.json; then SUM_CP=yes; fi
+SUM_SAYS=no; if grep -q '^CarPlay map: installed\.$' /tmp/install.result; then SUM_SAYS=yes; fi
+if [ $SUM_CP = $SUM_SAYS ]; then res summary.carplay PASS $SUM_CP; else res summary.carplay FAIL "says $SUM_SAYS, unit has $SUM_CP"; fi
+SUM_NI=no; if sh $PKG/lsd_jar.sh loaded NavActiveIgnore.jar && [ -s /mnt/app/eso/hmi/lsd/jars/NavActiveIgnore.jar ]; then SUM_NI=yes; fi
+SUM_SAYS=no; if grep -q '^When a route starts: the map should stay' /tmp/install.result; then SUM_SAYS=yes; fi
+if [ $SUM_NI = $SUM_SAYS ]; then res summary.route PASS $SUM_NI; else res summary.route FAIL "says $SUM_SAYS, unit has $SUM_NI"; fi
 # No warning about something this unit does not have.
 if grep -q "older cluster renderer" /tmp/install.result; then res install.no_false_warning FAIL "`grep -m1 'older cluster renderer' /tmp/install.result | cut -c1-90`"; else res install.no_false_warning PASS -; fi
 if [ -f $CARD/_Swdlautorun.txt ] && [ ! -f $CARD/Swdlautorun.txt ]; then res install.autorun_off PASS -; else res install.autorun_off FAIL "Swdlautorun.txt still armed"; fi
@@ -489,5 +500,34 @@ setconf CLUSTERMAP_CARPLAY_COVER 1
 run_update cover_on; expect cover_on CLUSTERMAP_INSTALL_OK
 : > "$PKG/UNINSTALL.txt"; run_update cover_un; rm -f "$PKG/UNINSTALL.txt"
 expect cover_un CLUSTERMAP_UNINSTALL_OK; gone cover_un.removed
+# 13. what most owners do: this card over the last release (run.sh mounts it
+#     as /prev). Their own setting is kept, every file is what a clean install
+#     of this card puts there, and the uninstall still gives the unit back.
+newcard() {   # $1 = /prev or /card
+    rm -rf $PKG; cp -R $1/ClusterMap $PKG
+    if [ -x /sim/profile_check ]; then cp /sim/profile_check $PKG/profile_check; fi
+}
+shipped() { grep -v -e 'gal_dualscreen[a-z_.]*\.conf' -e '\.original' -e '\.before_' -e '/pkg/' "$1" > "$2"; }
+if [ -d /prev/ClusterMap ]; then
+    snap /tmp/snapu0
+    newcard /prev; setconf GAL_SECONDARY_UI_THEME 2
+    run_update prev
+    if grep -q "NOT SUPPORTED" /tmp/prev.result; then res prev PASS "new train: the last release refused it"
+    else expect prev CLUSTERMAP_INSTALL_OK; fi
+    newcard /card
+    run_update upgrade; expect upgrade CLUSTERMAP_INSTALL_OK
+    snap /tmp/snapu1
+    if grep -q CLUSTERMAP_INSTALL_OK /tmp/prev.result; then
+        if grep -q '^GAL_SECONDARY_UI_THEME=2' $IC; then res upgrade.keeps_setting PASS -; else res upgrade.keeps_setting FAIL "the owner's GAL_SECONDARY_UI_THEME=2 is gone"; fi
+    fi
+    : > "$PKG/UNINSTALL.txt"; run_update upgrade_un; rm -f "$PKG/UNINSTALL.txt"
+    expect upgrade_un CLUSTERMAP_UNINSTALL_OK
+    snap /tmp/snapu2; same upgrade.uninstall_restores /tmp/snapu0 /tmp/snapu2; nohook upgrade_un.config
+    newcard /card
+    run_update clean; expect clean CLUSTERMAP_INSTALL_OK
+    snap /tmp/snapu3
+    shipped /tmp/snapu1 /tmp/snapu1s; shipped /tmp/snapu3 /tmp/snapu3s
+    same upgrade.same_as_clean /tmp/snapu3s /tmp/snapu1s
+fi
 mkdir -p /out && cp /tmp/*.out /tmp/*.result /tmp/snap* /tmp/stub_calls.txt /out/ 2>/dev/null
 echo "SCENARIOS-DONE"
