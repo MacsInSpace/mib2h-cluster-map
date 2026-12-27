@@ -61,12 +61,6 @@ if sed -n '/^CLUSTERMAP_INSTALL_OK/{n;p;}' /tmp/install.result | grep -q '^This 
 SUM_CP=no; if grep -q 'libcarplay_cluster.so' /mnt/system/etc/eso/production/smartphone_integrator.json; then SUM_CP=yes; fi
 SUM_SAYS=no; if grep -q '^CarPlay map: installed\.$' /tmp/install.result; then SUM_SAYS=yes; fi
 if [ $SUM_CP = $SUM_SAYS ]; then res summary.carplay PASS $SUM_CP; else res summary.carplay FAIL "says $SUM_SAYS, unit has $SUM_CP"; fi
-SUM_MT=no; if grep -q '^CLUSTERMAP_MEDIA_TEXT_TAB=1' /mnt/app/eso/lib/gal_dualscreen/gal_dualscreen.conf && sh $PKG/lsd_jar.sh loaded ClusterMapWheelZoom.jar; then SUM_MT=yes; fi
-SUM_SAYS=no; if grep -q '^Song info on the cockpit: on for CarPlay' /tmp/install.result; then SUM_SAYS=yes; fi
-if [ $SUM_MT = $SUM_SAYS ]; then res summary.media_tab PASS $SUM_MT; else res summary.media_tab FAIL "says $SUM_SAYS, unit has $SUM_MT"; fi
-if grep -q infok3342 $PKG/profiles.conf && case "`cat /net/rcc/dev/shmem/version.txt`" in *K3342*) true ;; *) false ;; esac; then
-    if grep -q '^Song info on the cockpit: o[nf]' /tmp/install.result; then res summary.k3342_info PASS -; else res summary.k3342_info FAIL "says song info is not available"; fi
-fi
 SUM_NI=no; if sh $PKG/lsd_jar.sh loaded NavActiveIgnore.jar && [ -s /mnt/app/eso/hmi/lsd/jars/NavActiveIgnore.jar ]; then SUM_NI=yes; fi
 SUM_SAYS=no; if grep -q '^When a route starts: the map should stay' /tmp/install.result; then SUM_SAYS=yes; fi
 if [ $SUM_NI = $SUM_SAYS ]; then res summary.route PASS $SUM_NI; else res summary.route FAIL "says $SUM_SAYS, unit has $SUM_NI"; fi

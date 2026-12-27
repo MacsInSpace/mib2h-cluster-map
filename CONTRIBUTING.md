@@ -305,6 +305,13 @@ train to `config/profiles.conf`, or an owner confirms one, change its line in
 edit the page itself. Add the train to the lists in
 `.github/ISSUE_TEMPLATE/1-problem.yml` and `4-works.yml` too.
 
+### 23. A new `train` line on an A6/A7 keeps what the car already had (guard 24)
+
+An Audi A6/A7 C7.5 (`AU57x`) with no `train` line gets NavActiveIgnore and the
+hidden iPhone route by itself. The moment it has a line, it gets only the words
+on that line. Add `navignore` (and `hidenav` if needed) with it, or the map
+goes at every route, as it did on `P3634` in v1.2.24.
+
 ## Port your own car
 
 A port is a set of numbers, a "profile", that tells the hook where things

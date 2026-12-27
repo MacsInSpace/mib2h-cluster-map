@@ -2682,8 +2682,10 @@ fi
 # ---- In plain words ---------------------------------------------------------
 # What went in, what did not and why, and what to do next, from what this run
 # worked out above. It only reads; tests/unit_sim checks it. Not for a setting
-# changed on the settings page.
-if [ "$ON_UNIT" != 1 ]; then
+# changed on the settings page. In a subshell without set -eu: everything is
+# installed by now, so a slip in here must not report a failed install (guard 25).
+if [ "$ON_UNIT" != 1 ]; then (
+    set +eu
     # Does the map stay on a route? The jar has to be there, not only its
     # start-up line (#24), and on Audi and Porsche it has to be the Audi build.
     SUM_NAV=0
@@ -2735,29 +2737,6 @@ if [ "$ON_UNIT" != 1 ]; then
             esac
         fi
     fi
-    SUM_INFO=
-    if [ -n "$SUM_LSD" ]; then
-        if sh "$SUM_LSD" loaded VCAndroidAuto.jar; then SUM_INFO="on, with turn arrows"
-        elif sh "$SUM_LSD" loaded VCAndroidAutoTurns.jar; then SUM_INFO="on, with turn info"
-        elif sh "$SUM_LSD" loaded VCAndroidAutoMusic.jar; then SUM_INFO="on"
-        elif sh "$SUM_LSD" loaded AAcoverart_hook.jar; then SUM_INFO="on, with cover art"
-        fi
-    fi
-    # Audi A6/A7: the wheel-zoom jar also puts CarPlay's track title in the media tab.
-    if [ -z "$SUM_INFO" ] && [ -n "$SUM_LSD" ] && sh "$SUM_LSD" loaded ClusterMapWheelZoom.jar; then
-        if grep -q '^CLUSTERMAP_MEDIA_TEXT_TAB=1' "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null; then
-            SUM_INFO="on for CarPlay, the track title in the media tab"
-        else
-            SUM_INFO="off (green menu > ClusterMap > ClusterMapMediaText switches it on)"
-        fi
-    fi
-    if [ -z "$SUM_INFO" ]; then
-        if train_has "$PROFILES" "$TRAIN" aacover; then SUM_INFO="off (CLUSTERMAP_AU37X_COVER=1 switches it on)"
-        elif [ "${INFO_OK:-0}" -eq 1 ] || train_has "$PROFILES" "$TRAIN" infok3342; then SUM_INFO="off (CLUSTERMAP_MUSIC_INFO=1 switches it on)"
-        else SUM_INFO="not available on this firmware yet"
-        fi
-    fi
-    echo "Song info on the cockpit: $SUM_INFO."
     if [ -z "$WZ_WHY" ] && [ -n "$SUM_LSD" ] && sh "$SUM_LSD" loaded "$WHEELZOOM_JAR"; then
         echo "Steering-wheel zoom: on, for the CarPlay map."
     else
@@ -2773,7 +2752,7 @@ if [ "$ON_UNIT" != 1 ]; then
     echo "  3. Switch the cockpit to its map view with the steering-wheel buttons."
     echo "Not working? https://github.com/mib2h/mib2h-cluster-map/issues/new/choose"
     echo "========================================================"
-fi
+) || :; fi
 
 echo
 echo "Reboot the unit to apply it. Do not start a second GAL manually."

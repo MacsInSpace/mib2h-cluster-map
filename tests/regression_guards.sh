@@ -326,5 +326,22 @@ python3 -I tools/supported_cars.py --check > /tmp/guard23.txt 2>&1 ||
     { cat /tmp/guard23.txt; bad "the supported cars page does not match profiles.conf (guard 23, rule 22)"; }
 rm -f /tmp/guard23.txt
 
+# 24. Up to v1.2.24 the update gave the installer 30 s; past it the unit
+#     probably shows error 113 (#340, #348). And P3634 got a train line without
+#     navignore, which switched off the NavActiveIgnore it had as an unlisted
+#     A6/A7, so the map went at every route (rule 23).
+MAXT=`sed -n 's/^FinalScriptMaxTime = "\([0-9]*\)".*/\1/p' tools/make_metainfo.py`
+[ "${MAXT:-0}" -ge 120 ] || bad "FinalScriptMaxTime is ${MAXT:-missing}, under 120 s (guard 24, #348)"
+grep '^train MHI2_ER_AU57x_P3634 ' config/profiles.conf | grep -q ' navignore' ||
+    bad "P3634's train line has no navignore: the map goes at every route (guard 24, rule 23)"
+
+# 25. The installer's plain summary only prints, after everything is installed:
+#     it runs in a subshell without set -eu, so a slip in it cannot turn a good
+#     install into CLUSTERMAP_INSTALL_FAILED.
+if ! grep -A1 '^if \[ "$ON_UNIT" != 1 \]; then ($' scripts/enable_hook.sh | grep -q '^    set +eu$' ||
+   ! grep -q '^) || :; fi$' scripts/enable_hook.sh; then
+    bad "the plain summary in enable_hook.sh is not in its own subshell without set -eu (guard 25)"
+fi
+
 [ $FAIL = 0 ] && echo "regression guards ok"
 exit $FAIL

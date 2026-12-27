@@ -23,4 +23,5 @@ CONTRIBUTING.md, "Rules for every pull request". -->
 - [ ] A new switch, setting or menu screen is on `docs/Settings.md` and on the settings page (or in `GREEN_ONLY` with a reason); a page row works from the page, no grey rows; Android Auto and CarPlay are treated alike; `tools/menu_docs_check.py` passes (rule 20)
 - [ ] Anything that differed between firmwares is written above: which trains, what, how you noticed (rule 21)
 - [ ] A new or newly confirmed train has its line in `docs/supported_cars.tsv`, and `python3 -I tools/supported_cars.py` was run (rule 22)
+- [ ] A new `train` line for an A6/A7 (`AU57x`) has `navignore`, or says why not (rule 23)
 - [ ] `sh tests/regression_guards.sh`, both linters and `./build_local.sh simtest` pass
