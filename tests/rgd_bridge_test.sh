@@ -6,8 +6,7 @@
 #     0x5202 RouteGuidanceManeuverUpdate (including repeated and packed f10
 #     JunctionElementAngle signed 16-bit angles).
 #  2. SideStreets & ManeuverMapper: intersection & roundabout side-street rays,
-#     motorway EXIT_LEFT/EXIT_RIGHT icons, keep left/right fork icon, bargraph,
-#     HudTelemetry virtual dyno.
+#     motorway EXIT_LEFT/EXIT_RIGHT icons, keep left/right fork icon, bargraph.
 #  3. GfxKeep: the stock path (ClusterService.updateRgActive, updateRGIString,
 #     refreshDistanceToNextManeuver, travelParameters), torn reads (end=<seq>
 #     must be the last line), rgActive re-assertion, reroute hold, the 800 ms
@@ -162,11 +161,9 @@ clang -O2 -Wall -Wextra -Werror -I"$ROOT/carplay/iap2_rgd" \
     -o "$T/test_rgd_c"
 "$T/test_rgd_c"
 
-# 2. Test SideStreets, ManeuverMapper, and HudTelemetry in Java
+# 2. Test SideStreets and ManeuverMapper in Java
 cat > "$T/TestMapper.java" <<'EOF'
-import java.lang.reflect.Method;
 import java.util.Arrays;
-import local.clustermap.HudTelemetry;
 import local.clustermap.ManeuverMapper;
 import local.clustermap.SideStreets;
 
@@ -293,81 +290,6 @@ public class TestMapper {
             throw new IllegalStateException("Bargraph shown without a distance");
         }
         System.out.println("RGD_JAVA_MAPPER_OK");
-
-        /* Test HudTelemetry InvocationHandler on synthetic DSI structs */
-        HudTelemetry ht = new HudTelemetry();
-        Method mOil = FakeListener.class.getMethod("updateBCOilTemperatureValue", new Class[] {FakeTemp.class, Integer.TYPE});
-        Method mMid = FakeListener.class.getMethod("updateDynamicVehicleInfoMidFrequent", new Class[] {FakeMid.class, Integer.TYPE});
-        Method mHigh = FakeListener.class.getMethod("updateDynamicVehicleInfoHighFrequent", new Class[] {FakeHigh.class, Integer.TYPE});
-
-        ht.invoke(ht, mOil, new Object[] {new FakeTemp(1, 64.0f, 0), new Integer(1)});
-        ht.invoke(ht, mMid, new Object[] {new FakeMid(3, 5, 52, 14.2f), new Integer(1)});
-        ht.invoke(ht, mHigh, new Object[] {new FakeHigh(2200, (byte) 10, 1.1f, 0.0f, 0, 0.05f, 0.0f, (byte) 20, 0.0f), new Integer(1)});
-        ht.invoke(ht, mOil, new Object[] {new FakeTemp(1, 82.0f, 0), new Integer(1)});
-        ht.invoke(ht, mHigh, new Object[] {new FakeHigh(6000, (byte) 75, 2.20f, 0.0f, 0, 0.52f, 0.0f, (byte) 100, 110.0f), new Integer(1)});
-        int stockHp = ht.getFusedPowerHp();
-        int stockNm = ht.getFusedTorqueNm();
-        if (stockHp < 540 || stockHp > 580 || stockNm < 630 || stockNm > 685) {
-            throw new IllegalStateException("Stock WOT calc out of range: " + stockHp + " HP, " + stockNm + " Nm");
-        }
-        for (int i = 0; i < 6; i++) {
-            ht.invoke(ht, mHigh, new Object[] {new FakeHigh(6000, (byte) 100, 2.65f, 412.0f, 700, 0.62f, 0.0f, (byte) 100, 130.0f), new Integer(1)});
-        }
-        int tunedHp = ht.getFusedPowerHp();
-        int tunedNm = ht.getFusedTorqueNm();
-        if (tunedHp < 640 || tunedHp > 760 || tunedNm < 750) {
-            throw new IllegalStateException("Tuned WOT calc clipped or out of range: " + tunedHp + " HP, " + tunedNm + " Nm");
-        }
-        System.out.println("HUD_TELEMETRY_TEST_OK (stock=" + stockHp + "HP/" + stockNm + "Nm, stage2=" + tunedHp + "HP/" + tunedNm + "Nm)");
-    }
-
-    public interface FakeListener {
-        void updateBCOilTemperatureValue(FakeTemp t, int valid);
-        void updateDynamicVehicleInfoMidFrequent(FakeMid m, int valid);
-        void updateDynamicVehicleInfoHighFrequent(FakeHigh h, int valid);
-    }
-
-    public static class FakeTemp {
-        public int state;
-        public float temperatureValue;
-        public int temperatureUnit;
-        public FakeTemp(int s, float v, int u) { state = s; temperatureValue = v; temperatureUnit = u; }
-    }
-
-    public static class FakeSpeed {
-        public int speedValueState = 1;
-        public float speedValue;
-        public int speedUnit = 0;
-        public FakeSpeed(float v) { speedValue = v; }
-    }
-
-    public static class FakeMid {
-        public int currentGear;
-        public int automaticGearShiftTransMode;
-        public int gearboxOilTemperature;
-        public float batteryVoltage;
-        public FakeMid(int g, int tm, int box, float bv) {
-            currentGear = g; automaticGearShiftTransMode = tm; gearboxOilTemperature = box; batteryVoltage = bv;
-        }
-    }
-
-    public static class FakeHigh {
-        public int engineSpeed;
-        public byte relChargingAirPressure;
-        public float absChargingAirPressure;
-        public float currentOutputPower;
-        public int currentTorque;
-        public float longitudinalAcceleration;
-        public float lateralAcceleration;
-        public byte acceleratorPosition;
-        public FakeSpeed realVehicleSpeed;
-        public FakeSpeed vehicleSpeed;
-        public FakeHigh(int rpm, byte relB, float absB, float kw, int nm, float lg, float latg, byte thr, float spd) {
-            engineSpeed = rpm; relChargingAirPressure = relB; absChargingAirPressure = absB;
-            currentOutputPower = kw; currentTorque = nm; longitudinalAcceleration = lg;
-            lateralAcceleration = latg; acceleratorPosition = thr;
-            realVehicleSpeed = new FakeSpeed(spd); vehicleSpeed = new FakeSpeed(spd);
-        }
     }
 }
 EOF

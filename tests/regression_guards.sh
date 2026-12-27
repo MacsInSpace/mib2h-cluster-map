@@ -78,6 +78,8 @@ grep -q '^#CLUSTERMAP_VC_VIEW_SYNC=1$' config/gal_dualscreen.conf && ! grep -q '
     bad "config/gal_dualscreen.conf must ship CLUSTERMAP_VC_VIEW_SYNC commented out"
 [ "`grep '^train ' config/profiles.conf | grep ' aacover' | awk '{print $2}'`" = MHI2_ER_AU37x_P5089 ] ||
     bad "aacover is only for MHI2_ER_AU37x_P5089 until another car tests it"
+[ "`grep '^train ' config/profiles.conf | grep ' carplayrgd' | awk '{print $2}'`" = MHI2_ER_AU57x_K3663 ] ||
+    bad "carplayrgd is only for MHI2_ER_AU57x_K3663 until another car tests it"
 # vcviewsync: P5089 (car-tested) and P5098 (#99, owner 2026-12-22: same code
 # by fingerprint, opt-in test); any other train needs its own check first.
 [ "`grep '^train ' config/profiles.conf | grep ' vcviewsync' | awk '{print $2}' | tr '\n' ' '`" = "MHI2_ER_AU37x_P5089 MHI2_ER_AU43x_P5098 " ] ||

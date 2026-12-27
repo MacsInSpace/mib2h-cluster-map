@@ -271,15 +271,9 @@ static void received(void *unused, const uint8_t *p, size_t n) {
             unsigned size = ((unsigned)p[at] << 8) | p[at + 1], id = ((unsigned)p[at + 2] << 8) | p[at + 3];
             if ((msg == 0x5201 && (id == 3 || id == 4 || id == 8 || id == 11 || id == 19)) ||
                 (msg == 0x5202 && (id == 2 || id == 4 || id == 6 || id == 13))) {
-                char value[161];
                 unsigned j = 0;
-                while (j < size - 4 && j < sizeof(value) - 1 && p[at + 4 + j]) {
-                    unsigned c = p[at + 4 + j];
-                    value[j] = (char)(c < 32 ? 32 : c);
-                    j++;
-                }
-                value[j] = 0;
-                snprintf(line, sizeof(line), "guidance text msg=0x%04x field=%u value=%s", msg, id, value);
+                while (j < size - 4 && j < 160 && p[at + 4 + j]) j++;
+                snprintf(line, sizeof(line), "guidance text msg=0x%04x field=%u value_len=%u", msg, id, j);
                 log_line(line);
             } else if (msg == 0x5202 && id == 10 && size >= 6) {
                 char abuf[128];

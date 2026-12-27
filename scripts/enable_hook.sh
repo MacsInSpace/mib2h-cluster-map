@@ -2303,6 +2303,9 @@ GK=`sed -n 's/^CLUSTERMAP_CARPLAY_GFX_KEEP=\([a-z0-9]*\)[ 	]*$/\1/p' \
     "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null | tail -1`
 GK_RGD=`sed -n 's/^GAL_NAV_RGD_STATE=\([a-z0-9]*\)[ 	]*$/\1/p' \
     "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null | tail -1`
+RGD_CONF=`sed -n 's/^CLUSTERMAP_CARPLAY_RGD=\([a-z0-9]*\)[ 	]*$/\1/p' \
+    "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null | tail -1`
+[ "$RGD_CONF" = 1 ] && train_has "$PROFILES" "$TRAIN" carplayrgd && GK_RGD=1
 GK_JAR=ClusterMapGfxKeep.jar
 # lsd.jxe sizes it was checked against: K3663 MU1425 (car-tested) and P3634
 # MU0910 (every replaced class the same code, 2026-12-24; not car-tested).
@@ -2361,16 +2364,16 @@ fi
 # (preserved beside it as ipod-drvr-iap2.stock.so) that advertises iAP2
 # RouteGuidanceDisplayComponent (0x5200..0x5204) and writes active maneuver
 # updates to /tmp/clustermap-rgd.state for ClusterMapGfxKeep.jar to forward to
-# the AU57x HUD and cluster. Off by default; CLUSTERMAP_CARPLAY_RGD=1 turns it
-# on. 0 or absent restores the stock driver.
-RGD_CONF=`sed -n 's/^CLUSTERMAP_CARPLAY_RGD=\([a-z0-9]*\)[ 	]*$/\1/p' \
-    "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null | tail -1`
+# the AU57x HUD and cluster. Only for K3663 (carplayrgd word); off by default;
+# CLUSTERMAP_CARPLAY_RGD=1 turns it on. 0 or absent restores the stock driver.
 IAP2_DLL=$APP_MOUNT/armle/lib/dll/ipod-drvr-iap2.so
 IAP2_STOCK=$APP_MOUNT/armle/lib/dll/ipod-drvr-iap2.stock.so
 IAP2_SRC=$CARD_ROOT/carplay/ipod-drvr-iap2.so
 IAP2_MARKER=$APP_MOUNT/eso/hmi/lsd/.aacluster_rgd_added
 RGD_WHY=
-if [ "$RGD_CONF" != 1 ]; then
+if ! train_has "$PROFILES" "$TRAIN" carplayrgd; then
+    RGD_WHY="not for this car's firmware (only K3663)"
+elif [ "$RGD_CONF" != 1 ]; then
     RGD_WHY="off by default (CLUSTERMAP_CARPLAY_RGD=1 turns it on)"
 elif [ ! -r "$IAP2_SRC" ]; then
     RGD_WHY="its file is not in this package"
@@ -2394,7 +2397,10 @@ if [ -z "$RGD_WHY" ]; then
             fi
         fi
         if [ -r "$IAP2_STOCK" ] && ! grep -q CLUSTERMAP_RGD_PROXY "$IAP2_STOCK" 2>/dev/null; then
-            if cp "$IAP2_SRC" "$IAP2_DLL.new" 2>/dev/null &&
+            if ! grep -qF "ipod_module" "$IAP2_STOCK" 2>/dev/null || \
+               ! grep -qF "ipod_drvr" "$IAP2_STOCK" 2>/dev/null; then
+                echo "WARNING: $IAP2_STOCK lacks expected driver tables; proxy not installed." >&2
+            elif cp "$IAP2_SRC" "$IAP2_DLL.new" 2>/dev/null &&
                [ "`file_size "$IAP2_SRC"`" = "`file_size "$IAP2_DLL.new"`" ] &&
                chmod 755 "$IAP2_DLL.new" 2>/dev/null &&
                mv "$IAP2_DLL.new" "$IAP2_DLL" 2>/dev/null; then

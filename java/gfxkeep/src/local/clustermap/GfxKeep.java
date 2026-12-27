@@ -34,7 +34,6 @@ public final class GfxKeep implements Runnable {
     private static final String SUPERVISOR = "/tmp/carplay_cluster.pid";
     private static final String RGD_STATE = "/tmp/clustermap-rgd.state";
     private static final String RGD_OFF = "/tmp/clustermap-rgd.disabled";
-    private static final String TELEMETRY_OFF = "/tmp/clustermap-telemetry.disabled";
     private static final String OFF = "/tmp/clustermap-gfxkeep-off";
     private static final String LOG = "/tmp/clustermap-gfxstate.log";
     private static final String[] CONF_PATHS = new String[] {
@@ -101,8 +100,6 @@ public final class GfxKeep implements Runnable {
     private long lastRgdPush;
     private long lastRgdDiagLog;
     private String lastNativeRgi = "";
-    private final HudTelemetry telemetry = new HudTelemetry();
-
     private GfxKeep() {
     }
 
@@ -200,16 +197,6 @@ public final class GfxKeep implements Runnable {
             stepRgd(now, disabled);
         } catch (Throwable t) {
             note("rgd step failed: ", t);
-        }
-        try {
-            Object cs = null;
-            try {
-                cs = call(nav(), "getClusterService");
-            } catch (Throwable ignored) {
-            }
-            telemetry.step(now, cs, rgdActive, lastDistM, !cfgCarplayRgd || disabled || new File(TELEMETRY_OFF).exists());
-        } catch (Throwable t) {
-            note("telemetry step failed: ", t);
         }
     }
 
@@ -325,7 +312,7 @@ public final class GfxKeep implements Runnable {
                     .append(" (CLUSTERMAP_CARPLAY_RGD), CarPlay cockpit map view ").append(gfxKeep ? "on" : "off")
                     .append(" (CLUSTERMAP_CARPLAY_GFX_KEEP)").toString());
         }
-        cfgRgdEnabled = rgd;
+        cfgRgdEnabled = rgd || carplayRgd;
         cfgCarplayRgd = carplayRgd;
         cfgGfxKeep = gfxKeep;
     }

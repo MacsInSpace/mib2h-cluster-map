@@ -172,7 +172,7 @@ cp /tmp/carplay_cluster.log /tmp/stream-player-carplay.log /tmp/altscreen111.log
    /tmp/clustermap-speedbadge.where $HERE/run_logs/speed_badge_places.txt \
    /tmp/clustermap-aainput.log /tmp/clustermap-aatouch.log \
    /tmp/clustermap-heater.log /tmp/clustermap-gfxstate.log /tmp/clustermap-cover.log \
-   /tmp/clustermap-rgd.log /tmp/clustermap-rgd.state /tmp/aacoverart.log \
+   /tmp/clustermap-rgd.log /tmp/aacoverart.log \
    /dev/shmem/iap2.log /etc/mm/iap2.cfg \
    /mnt/system/etc/scripts/startncm.sh /mnt/system/etc/scripts/stopncm.sh \
    /mnt/system/etc/usblauncher_otg.lua /ramdisk/pps/device/usb_ctrl1 \
