@@ -28,6 +28,12 @@ is the unit's **firmware train**, such as `MHI2_ER_VWG13_P4521` (see the next
 question). You do not have to work it out before trying: the installer checks
 the real firmware itself and installs only what fits, or nothing.
 
+**Look your train up on [Supported cars](SupportedCars.md)**: one row per
+train, with Android Auto, CarPlay and whether the map stays on a route.
+
+<details>
+<summary>The long version, with every issue number</summary>
+
 | Head unit | Train starts with | Android Auto map | CarPlay map |
 |---|---|---|---|
 | VW Discover Pro 9.2 in (MIB2.5 High) | `MHI2_ER_VWG13_`, `MHI2_US_VWG13_` | `P4521`, `K4525`, `P4512`, `P4174`, `P3657` (NavActiveIgnore added by itself from v1.2.21, #300), US `P3662`; *checked against the firmware, no car yet*: US `P3659_2` | `P4512`, `K4525`, `P4521`, `P3657`, US `P3659` (#213) |
@@ -77,6 +83,8 @@ not support (its handler is built differently). On these, update to the
 newer firmware for your car first (for example `K3342` for VW, `K3343` for
 Skoda, `K3346` or US `K3345` for the A4 B9, `K3663` for the A6/A7). On
 `K25xx` the CarPlay map installs as it is.
+
+</details>
 
 The details per make are below.
 

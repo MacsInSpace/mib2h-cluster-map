@@ -297,6 +297,14 @@ which trains, what differed, how you noticed. We keep these in our firmware
 notes, so the next port starts with the answer. Names and numbers only, no
 firmware files or code from them (rule 9).
 
+### 22. A new train is on the supported cars page (guard 23)
+
+[Supported cars](docs/SupportedCars.md) is written by a tool. When you add a
+train to `config/profiles.conf`, or an owner confirms one, change its line in
+`docs/supported_cars.tsv` and run `python3 -I tools/supported_cars.py`. Don't
+edit the page itself. Add the train to the lists in
+`.github/ISSUE_TEMPLATE/1-problem.yml` and `4-works.yml` too.
+
 ## Port your own car
 
 A port is a set of numbers, a "profile", that tells the hook where things
