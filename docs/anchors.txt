@@ -78,6 +78,7 @@ setting-ignored
 sharper-map
 smoothness
 softkey-dpad
+speed-badge
 speed-limits
 state
 supported
