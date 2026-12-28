@@ -196,7 +196,8 @@ open, developer mode may be needed (see the
   the installer adds; CarPlay not tried).
 - **A6/A7 C7.5 `AU57x_P3236`** works since v1.2.11: the map stays on the
   cockpit through Google Maps routes with the Audi NavActiveIgnore, which the
-  installer adds (#127). CarPlay not tried yet.
+  installer adds (#127). The CarPlay map works too, with the iPhone's route
+  hidden from the car as on `P3237` (#391).
 - **US A6/A7 C7.5 `AU57x_P3237`**: the CarPlay map works, with the iPhone's
   route hidden from the car as on `P3327` (#176). Android Auto not tried yet.
 - **A6 C7.5 `AU57x_P3634`**: supported since v1.2.13 (the map on the cockpit
