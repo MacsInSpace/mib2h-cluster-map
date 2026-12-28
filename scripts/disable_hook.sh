@@ -335,6 +335,15 @@ if [ -r "$CARD_ROOT/lsd_jar.sh" ]; then
             echo "WARNING: could not remove $EXTRA_JAR; lsd.sh is unchanged." >&2
         fi
     done
+    # An update that brings another build of one of our own jars keeps the old
+    # one beside it (lsd_jar.sh, .before_update); nothing loads that copy.
+    # NavActiveIgnore's can be the owner's own file and is put back above.
+    for OLD in /mnt/app/eso/hmi/lsd/jars/ClusterMap*.jar.before_update; do
+        [ -f "$OLD" ] || continue
+        mount -uw /mnt/app 2>/dev/null || :
+        rm -f "$OLD" || echo "WARNING: could not remove $OLD." >&2
+        mount -ur /mnt/app 2>/dev/null || :
+    done
     if [ -f /mnt/app/root/vcaa_turn_text ]; then
         if mount -uw /mnt/app 2>/dev/null; then
             rm -f /mnt/app/root/vcaa_turn_text

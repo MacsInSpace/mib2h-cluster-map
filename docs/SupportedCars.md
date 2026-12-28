@@ -71,7 +71,7 @@ switching on: see [Features](Features.md).
 | Train | Cars | Android Auto map | CarPlay map | Stays on a route | Extras | Note |
 |---|---|---|---|---|---|---|
 | `MHI2_ER_AUG22_K3346` | A4 B9, Q5 FY | **Works** | **Works** | CarPlay yes, Android Auto needs a setting |  | [#14](https://github.com/mib2h/mib2h-cluster-map/issues/14), [#96](https://github.com/mib2h/mib2h-cluster-map/issues/96), [#295](https://github.com/mib2h/mib2h-cluster-map/issues/295) |
-| `MHI2_ER_AUG22_K3344` | A4 B9, Q5 FY | **Works** | Not known | Needs a setting |  | The older name of `K3346` ([#14](https://github.com/mib2h/mib2h-cluster-map/issues/14)) |
+| `MHI2_ER_AUG22_K3344` | A4 B9, Q5 FY | **Works** | Should work | CarPlay yes, Android Auto needs a setting |  | The older name of `K3346` ([#14](https://github.com/mib2h/mib2h-cluster-map/issues/14)) |
 | `MHI2_ER_AUG22_P3241` | A4 B9 with the colour display | Not known | **Works** | Needs a setting |  | [#304](https://github.com/mib2h/mib2h-cluster-map/issues/304) |
 | `MHI2_US_AUG22_K3345` | A4 B9 (US) | Should work | **Works** | CarPlay yes, Android Auto needs a setting |  | [#301](https://github.com/mib2h/mib2h-cluster-map/issues/301) |
 | `MHI2_US_AUG22_K3347` | A4 B9 (US) | Should work | Should work | CarPlay yes, Android Auto needs a setting |  |  |
