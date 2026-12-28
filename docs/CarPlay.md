@@ -411,6 +411,39 @@ one the cockpit shows no cover. Failures are in `/tmp/clustermap-cover.log`.
 A cover the car's own media player still holds (SD card, USB) comes first.
 Test without a car: `bash tests/carplay_cover_test.sh`.
 
+<a id="nav-voice"></a>
+### Navigation voice rate
+
+The stock `libairplay.so` offers the iPhone only 16 kHz mono for the
+navigation prompts (audio type 101), so Apple Maps and Google Maps prompts
+sound like a telephone call while music plays in full quality.
+`CLUSTERMAP_CARPLAY_NAV_VOICE=24` or `48` makes
+`AudioSessionGetSupportedOutputFormats` offer 24 or 48 kHz mono for that type
+instead. Two instruction words change; the type check, music, Siri and calls
+stay as they are:
+
+| Offset in the function | Stock | 24 kHz | 48 kHz |
+|---|---|---|---|
+| `+0x24` | `03a04010` moveq r4, #0x10 | `03a04040` | `03a04901` |
+| `+0x30` | `e1844000` orr r4, r4, r0 | `11844000` orrne | `11844000` orrne |
+
+`carplay/nav_voice.c` is linked into `libcarplay_cluster.so`, so the change is
+made in dio_manager's memory when CarPlay starts; the file on the unit is
+never written. It checks four words of the function first (the two it writes
+and two around them, `tests/nav_voice_test.c`). Any other build, or a setting
+other than 24 / 48, leaves the function stock, and
+`/tmp/carplay_nav_voice.log` says why. By emelin2004, made for
+`MHI2_ER_AU57x_K3663`. The four words are the same, at the same places, in the
+`libairplay.so` of all 62 firmwares checked since (Audi, VW, Skoda, SEAT,
+Porsche), so it is offered on every car with CarPlay. Whether another car's
+sound system takes the higher rate is not known yet: it stays off.
+
+Found through luka-dev/mib2q-carplay-rgi issue #75 (the 16 kHz offer). The
+same two words written into the file (the CPVOICE24 SD package) have run on an
+A6 C7.5 K3663 with an iPhone at 24 and 48 kHz. Remove CPVOICE24 before using
+this; with it still installed at the same rate the log says "already", at the
+other rate the function no longer matches and stays as CPVOICE24 left it.
+
 ### Delay
 
 The iPhone sends a keyframe only when asked (2 in 5540 pictures in one

@@ -5,8 +5,8 @@ already work in the toolbox or over SSH.
 
 | Route | Needs | Tested on a car |
 |---|---|---|
-| 1. Software update from the SD card | Nothing | Pending |
-| 2. Green menu screen | The ClusterMap screen, which route 1 adds, or the [MQB Coding MIB2 Toolbox](https://github.com/jilleb/mib2-toolbox) | Pending |
+| 1. Software update from the SD card | Nothing | Yes |
+| 2. Green menu screen | The ClusterMap screen, which route 1 adds, or the [MQB Coding MIB2 Toolbox](https://github.com/jilleb/mib2-toolbox) | Yes |
 | 3. SSH | The toolbox's SSH service | Yes |
 
 Before you start: park, keep the engine running or a charger connected, and
@@ -20,6 +20,17 @@ screen does not look like the description, stop and ask in an issue.
 way back into the unit if the centre screen ever fails to start.
 
 ## The SD card
+
+**If the unit does not see the card, or the update stops, check these first:**
+
+- [ ] You downloaded `mib-cluster-map_v....zip` from the
+      [latest release](https://github.com/mib2h/mib2h-cluster-map/releases/latest),
+      not "Source code".
+- [ ] The zip is unpacked, and `metainfo2.txt` is at the top of the card, not
+      inside another folder.
+- [ ] The card's lock switch is off: the installer writes to the card.
+- [ ] The card is FAT32, in slot 1, and slot 2 is empty.
+- [ ] Still nothing? Try another card.
 
 1. Format a 2 to 32 GB card as FAT32. This erases it.
    - Windows: right-click the card > `Format` > `FAT32`.
@@ -54,7 +65,7 @@ way back into the unit if the centre screen ever fails to start.
 **Autorun (on by default):** `Swdlautorun.txt`, at the top of the card, makes
 units that honour it start this update by themselves when the card goes in
 (the trigger M.I.B. uses; a Golf started it straight away, Audi untested).
-The update renames the file to `_Swdlautorun.txt` when it finishes, so it
+The installer renames the file to `_Swdlautorun.txt` as its first step, so it
 does not start again after the restart; installing on a second car means
 renaming it back first. If nothing happens within two minutes, the unit does
 not honour it: use the menu above. To keep the card from ever starting on
@@ -323,7 +334,7 @@ phone names and Bluetooth addresses.
 | CarPlay works on the centre screen through a wireless adapter, but the cockpit keeps the car's map | Try a cable. Many adapters never open the iPhone's second screen, which the cockpit map needs ([CarPlay](CarPlay.md#wireless-adapters)) |
 | A wireless adapter connects, then drops every few seconds | In the adapter's own app: automatic standby **off**, VAG crash fix **off** (that fix is for VAG *Technisat* units, not Harman), adapter firmware up to date (#12, #35) |
 | The phone keeps disconnecting | Save logs, uninstall, reboot, open an issue |
-| The map appears, then goes blank when a route starts, or the cluster says "navigation on mobile device is active" | `NavActiveIgnore` is not loaded. The installer adds it on `P4521`, `K4525`, `P4512`, US `P3662`, Skoda `P4526`, SEAT `P4709`, the Audi A6/A7 C7.5 (`K3663`, `K3341`, `P3236`, `P3237`, `P3327` and any A6/A7 C7.5 train without its own line) and the Q2 `P3243` (the Audi build). On any other firmware set `CLUSTERMAP_ADD_NAVIGNORE=1` and install again, or apply it from the MIB2 Toolbox (**Customization > Navigation > Ignore navigation-active status**). Check SSH works first — see [Safety and recovery](#safety-and-recovery) |
+| The map appears, then goes blank when a route starts, or the cluster says "navigation on mobile device is active" | `NavActiveIgnore` is not loaded. The installer adds it on `P4521`, `K4525`, `P4512`, US `P3662`, Skoda `P4526`, SEAT `P4709`, the Audi A6/A7 C7.5 (`K3663`, `P3634`, `P0901`, `K3341`, `P3236`, `P3237`, `P3327` and any A6/A7 C7.5 train without its own line) and the Q2 `P3243` (the Audi build). On any other firmware set `CLUSTERMAP_ADD_NAVIGNORE=1` and install again, or apply it from the MIB2 Toolbox (**Customization > Navigation > Ignore navigation-active status**). Check SSH works first — see [Safety and recovery](#safety-and-recovery) |
 | The map appears, then goes blank when a route starts, with `NavActiveIgnore` loaded | Run the install again: something re-enabled the turn-arrows jar |
 | Black cluster with `GAL_PLAYER_DECODER=hw` | `GAL_PLAYER_NVSS_OUTPUT=0`, or back to `sw` |
 | The centre screen stays black after a reboot | See below |

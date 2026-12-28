@@ -153,7 +153,7 @@ if [ "$CONFIG_HOOKED" -eq 1 ]; then
     VC_LAYOUTS=
     for f in "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" "$CARD_ROOT/gal_dualscreen.conf"; do
         [ -r "$f" ] || continue
-        VC_LAYOUTS=`sed -n "s|^GAL_VC_LAYOUTS=\([0-9,:/]*\)[ 	]*\r*$|\1|p" "$f" 2>/dev/null | tail -1`
+        VC_LAYOUTS=`sed -n "s|^GAL_VC_LAYOUTS=\([0-9][0-9,:/]*:[0-9,:/]*\)[ 	]*\r*$|\1|p" "$f" 2>/dev/null | tail -1`
         if [ -n "$VC_LAYOUTS" ]; then break; fi
     done
     restore_layout()
@@ -232,6 +232,8 @@ if [ -d "$PRELOAD_WRITE_DIR" ] || [ -f "$APP_MOUNT/eso/lib/libdmdt_flush.so" ] |
         if rm -f "$APP_MOUNT/navigation/stream-player" 2>/dev/null; then
             echo "  removed player: $APP_MOUNT/navigation/stream-player"
         fi
+        # The owner's "hide the map now" file (scripts/map_hide.sh), in RAM.
+        rm -f /tmp/clustermap.off 2>/dev/null || :
         if [ -d "$PRELOAD_WRITE_DIR" ]; then
             if rm -rf "$PRELOAD_WRITE_DIR" 2>/dev/null; then
                 echo "  removed preload copy: $PRELOAD_WRITE_DIR"
@@ -313,7 +315,7 @@ if [ -r "$CARD_ROOT/lsd_jar.sh" ]; then
     # CLUSTERMAP_TURN_INFO), and so does the CarPlay map's steering-wheel
     # zoom (ClusterMapWheelZoom.jar, ClusterMapNavAsiaZoom.jar on K1006_2),
     # but only the ones the installer added.
-    for EXTRA in music:VCAndroidAutoMusic.jar turns:VCAndroidAutoTurns.jar wheelzoom:ClusterMapWheelZoom.jar navasiazoom:ClusterMapNavAsiaZoom.jar vwwheelzoom:ClusterMapVWWheelZoom.jar gfxkeep:ClusterMapGfxKeep.jar speed:ClusterMapSpeed.jar touch:ClusterMapAaTouch.jar softkeys:ClusterMapSoftkeys.jar start:ClusterMapStart.jar aacover:AAcoverart_hook.jar vcviewsync:VCViewSwitch.jar a3java:A3JavaBootstrap.jar; do
+    for EXTRA in music:VCAndroidAutoMusic.jar turns:VCAndroidAutoTurns.jar wheelzoom:ClusterMapWheelZoom.jar navasiazoom:ClusterMapNavAsiaZoom.jar vwwheelzoom:ClusterMapVWWheelZoom.jar gfxkeep:ClusterMapGfxKeep.jar speed:ClusterMapSpeed.jar touch:ClusterMapAaTouch.jar softkeys:ClusterMapSoftkeys.jar bapzoom:ClusterMapBapZoom.jar start:ClusterMapStart.jar aacover:AAcoverart_hook.jar vcviewsync:VCViewSwitch.jar a3java:A3JavaBootstrap.jar; do
         EXTRA_MARKER=/mnt/app/eso/hmi/lsd/.aacluster_${EXTRA%%:*}_added
         EXTRA_JAR=${EXTRA#*:}
         if [ ! -f "$EXTRA_MARKER" ]; then
@@ -323,7 +325,7 @@ if [ -r "$CARD_ROOT/lsd_jar.sh" ]; then
             mount -uw /mnt/app 2>/dev/null && {
                 rm -f "$EXTRA_MARKER"
                 case "$EXTRA_JAR" in
-                    ClusterMapSpeed.jar|ClusterMapAaTouch.jar|ClusterMapSoftkeys.jar|ClusterMapStart.jar)
+                    ClusterMapSpeed.jar|ClusterMapAaTouch.jar|ClusterMapSoftkeys.jar|ClusterMapBapZoom.jar|ClusterMapStart.jar)
                         rm -f /mnt/app/eso/hmi/lsd/jars/$EXTRA_JAR /mnt/app/eso/hmi/lsd/jars_off/$EXTRA_JAR ;;
                 esac
                 mount -ur /mnt/app 2>/dev/null || true

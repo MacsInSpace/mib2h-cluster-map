@@ -99,6 +99,7 @@ focus.playback_start	Playback start seen by focus control.	Information.
 focus.playback_stop	Playback stop seen by focus control.	Information.
 focus.session_end	The phone closed the channel.	Normal when the phone disconnects.
 focus.teardown	Focus control torn down.	Information.
+focus.owner_off	The owner hid the phone's map (green menu or settings page) or showed it again.	result=hidden: the car's own map is meant to show until result=shown or a restart.
 focus.yield	The yield file asked the hook to step back (another app on the cockpit).	result=return: back to normal after the file was removed or expired.
 focus.yield_cleared	A stale yield file was cleared at start.	Information.
 kombi.ready	The cockpit showed its map view; the player may start.	Missing with focus.hold_wait kombi_not_ready: the cockpit never showed the map.

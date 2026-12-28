@@ -191,7 +191,7 @@ grep -q '^region[0-9]* = "Korea"' tools/make_metainfo.py ||
 #     must start over past a cap; a new one is listed here with how it is
 #     capped, or this fails. (clustermap_apply.log: one installer run, written
 #     anew by each change from the settings page.)
-LOGS_CAPPED="clustermap-carkey.log clustermap-calllog.log clustermap-heater.log clustermap-telkey.log clustermap-mediatext.log clustermap-wheelkeys.log gal_dualscreen.log stream-player.log clustermap-gfxstate.log clustermap-wheelzoom.log clustermap-cover.log aacoverart.log vcviewswitch.log carplay_cluster.log stream-player-carplay.log mib-settings-ui.log mib-settings.log clustermap_apply.log clustermap-softkeys.log clustermap-aainput.log clustermap-aatouch.log clustermap-speedbadge.log"
+LOGS_CAPPED="clustermap-carkey.log clustermap-calllog.log clustermap-heater.log clustermap-telkey.log clustermap-mediatext.log clustermap-wheelkeys.log gal_dualscreen.log stream-player.log clustermap-gfxstate.log clustermap-wheelzoom.log clustermap-cover.log aacoverart.log vcviewswitch.log carplay_cluster.log stream-player-carplay.log mib-settings-ui.log mib-settings.log clustermap_apply.log clustermap-softkeys.log clustermap-aainput.log clustermap-aatouch.log clustermap-speedbadge.log carplay_nav_voice.log"
 for L in `grep -rhoE '/tmp/[A-Za-z0-9_.-]+\.log' src carplay java player scripts greenmenu 2>/dev/null | sed 's|.*/||' | sort -u`; do
     case " $LOGS_CAPPED altscreen111.log VCAndroidAuto.log " in
         *" $L "*) ;;
@@ -202,6 +202,8 @@ grep -q 'GAL_HOOK_LOG_MAX_MB_DEFAULT' src/gal_hook.c || bad "the hook log lost i
 grep -q 'PLAYER_LOG_MAX_BYTES' src/vc_player_mgr.c || bad "the player log lost its cap"
 grep -q 'O_TRUNC : O_APPEND' carplay/carplay_launcher.c || bad "carplay_cluster.log lost its cap"
 grep -q 'st_size > LOG_MAX' carplay/cover/carplay_cover.c || bad "clustermap-cover.log lost its cap"
+grep -q 'O_CREAT | O_TRUNC' carplay/nav_voice.c || bad "carplay_nav_voice.log lost its cap"
+grep -q '^#CLUSTERMAP_CARPLAY_NAV_VOICE=' config/gal_dualscreen.conf || bad "the CarPlay nav voice must ship off (commented out)"
 grep -q -- '-gt 1048576' carplay/carplay_cluster.sh || bad "stream-player-carplay.log lost its cap"
 [ `grep -rl 'capped.length() > 65536L' java/androidadio/src java/a3bootstrap/src | wc -l` -ge 4 ] || bad "aacoverart.log lost its cap in a writer"
 grep -q 'LOG_MAX = ' java/gfxkeep/src/local/clustermap/GfxKeep.java || bad "clustermap-gfxstate.log lost its cap"
@@ -325,6 +327,64 @@ rm -f /tmp/guard22.txt
 python3 -I tools/supported_cars.py --check > /tmp/guard23.txt 2>&1 ||
     { cat /tmp/guard23.txt; bad "the supported cars page does not match profiles.conf (guard 23, rule 22)"; }
 rm -f /tmp/guard23.txt
+
+# 24. Up to v1.2.24 the update gave the installer 30 s; past it the unit
+#     probably shows error 113 (#348). And P3634 and P0901 got a train line
+#     without navignore, which switched off the NavActiveIgnore they had as
+#     unlisted A6/A7s, so a new install lost the map at a route (rule 23).
+MAXT=`sed -n 's/^FinalScriptMaxTime = "\([0-9]*\)".*/\1/p' tools/make_metainfo.py`
+[ "${MAXT:-0}" -ge 120 ] || bad "FinalScriptMaxTime is ${MAXT:-missing}, under 120 s (guard 24, #348)"
+NONAV=`grep '^train MHI2_[A-Z]*_AU57x_' config/profiles.conf | grep -v 'navignore' | cut -d' ' -f2`
+[ -z "$NONAV" ] || bad "A6/A7 train line without navignore: $NONAV: the map goes at a route (guard 24, rule 23)"
+
+# 25. The installer's plain summary only prints, after everything is installed:
+#     it runs in a subshell without set -eu, so a slip in it cannot turn a good
+#     install into CLUSTERMAP_INSTALL_FAILED.
+if ! grep -A1 '^if \[ "$ON_UNIT" != 1 \]; then ($' scripts/enable_hook.sh | grep -q '^    set +eu$' ||
+   ! grep -q '^) || :; fi$' scripts/enable_hook.sh; then
+    bad "the plain summary in enable_hook.sh is not in its own subshell without set -eu (guard 25)"
+fi
+
+# 26. CarPlay covers were refused on every car that asked in v1.2.24 (#371, #374):
+#     the installer searched the jar for a class name, which finds nothing on
+#     the unit. It compares sizes with the card's jars now, so all of those
+#     must carry the class.
+if grep -n 'grep[^|]*"/mnt/app/eso/hmi/lsd/jars/' scripts/*.sh greenmenu/GEM/*.sh; then
+    bad "a script searches inside a jar: the unit's grep finds nothing there (guard 26, #371)"
+fi
+for j in thirdparty/mib2-android-auto-vc/VCAndroidAuto*.jar; do
+    python3 -I -c 'import sys, zipfile; sys.exit(0 if any("CarPlayCover" in n for n in zipfile.ZipFile(sys.argv[1]).namelist()) else 1)' "$j" ||
+        bad "$j has no CarPlayCover class: the installer would switch the covers on for nothing (guard 26)"
+done
+
+# 27. The toolbox's NavActiveIgnore.jar has its event numbers byte-reversed, so
+#     Android Auto's exit button left a black centre screen (#383). The build
+#     repairs it, and the installer replaces the old one.
+grep -q 'fix_swapped_ints.py" --check "$D/thirdparty/NavActiveIgnore.jar"' build_local.sh ||
+    bad "build_local.sh packs NavActiveIgnore.jar without the repair (guard 27)"
+grep -q 'NAV_HAVE" = 27179' scripts/enable_hook.sh ||
+    bad "the installer no longer replaces the old NavActiveIgnore.jar (guard 27)"
+
+# 28. Every add-on jar the installer can add (OWN_FEATURES) is also in the
+#     uninstall's list, or it would stay loaded after an uninstall.
+for f in `sed -n 's/^OWN_FEATURES="\(.*\)"$/\1/p' scripts/enable_hook.sh`; do
+    grep -q "for EXTRA in .* ${f%%:*}:${f##*:}[ ;]" scripts/disable_hook.sh ||
+        bad "disable_hook.sh does not take out ${f##*:} (guard 28)"
+done
+
+# 29. Audi 1440x455 cockpits show their own map in two layouts, 72 and 74; the
+#     phone's map must be in both, and 74 must get all its windows back, or
+#     Audi's route arrows stay away until a restart (#291, #232).
+grep -q 'VC_VIEWS="72:3:33/74:3:20,102,101,33"' scripts/enable_hook.sh ||
+    bad "GAL_VC_LAYOUTS=auto no longer covers 72 and 74 with their stock windows (guard 29)"
+grep -q '^GAL_VC_LAYOUTS=auto$' config/gal_dualscreen.conf ||
+    bad "config/gal_dualscreen.conf must ship GAL_VC_LAYOUTS=auto (guard 29)"
+# 30. One decoder failure must not cost the map until a restart (#354): the
+#     player waits and tries again, and hook and player agree on how often.
+grep -q 'hd_retry_left(&hdFailed' player/opengl_gpu.cc ||
+    bad "the player no longer tries again after a decoder failure (guard 30)"
+R=`sed -n 's/^#define HD_RETRY_MAX \([0-9]*\)u.*/\1/p' player/hd_retry.h`; L=`sed -n 's/^#define FC_SPAWN_LIMIT *\([0-9]*\)u.*/\1/p' src/focus_ctl.c`
+[ "${R:-9}" -lt "${L:-0}" ] || bad "HD_RETRY_MAX must stay below FC_SPAWN_LIMIT, or the hook stops the tries (guard 30)"
 
 [ $FAIL = 0 ] && echo "regression guards ok"
 exit $FAIL

@@ -35,7 +35,7 @@ limited()
     done
     wait $LP 2>/dev/null || :
 }
-cp /tmp/gal_dualscreen.log /tmp/stream-player.log /tmp/gal_kombi_ready /tmp/clustermap_final.txt /tmp/VCAndroidAuto.log /tmp/vcviewswitch.log /tmp/mib-settings-ui.log /tmp/mib-settings.log $OUT/ 2>/dev/null
+cp /tmp/gal_dualscreen.log /tmp/stream-player.log /tmp/gal_kombi_ready /tmp/clustermap_final.txt /tmp/VCAndroidAuto.log /tmp/vcviewswitch.log /tmp/mib-settings-ui.log /tmp/mib-settings.log /tmp/hw_check.txt $OUT/ 2>/dev/null
 cp /tmp/clustermap-softkeys.log $OUT/ 2>/dev/null
 sloginfo > $OUT/sloginfo.txt 2>&1
 # The Java start-up line carries the car's VIN and SIM IMSI
@@ -164,7 +164,7 @@ grep stream-player $OUT/pidin_ar.txt >/dev/null 2>&1 && PLAYER_UP=yes
 cat $OUT/context_check.txt >> $OUT/dmdt_gs.txt 2>/dev/null
 # CarPlay map: the supervisor, its player, and harman-f's hook state.
 mkdir -p $OUT/carplay
-cp /tmp/carplay_cluster.log /tmp/stream-player-carplay.log /tmp/altscreen111.log /tmp/altscreen111.log.1 \
+cp /tmp/carplay_cluster.log /tmp/carplay_nav_voice.log /tmp/stream-player-carplay.log /tmp/altscreen111.log /tmp/altscreen111.log.1 \
    /tmp/mibr-carplay111.state /tmp/mibr-carplay111.heartbeat /tmp/mibr-alt111-gen2.status /tmp/clustermap-wheelzoom.log /tmp/clustermap-wheelkeys.log /tmp/clustermap-mediatext.log /tmp/clustermap-telkey.log /tmp/clustermap-carkey.log /tmp/clustermap-calllog.log /tmp/clustermap-speedbadge.log /tmp/clustermap-speed.state /tmp/clustermap-speedbadge.place /tmp/clustermap-speedbadge.where $HERE/run_logs/speed_badge_places.txt /tmp/clustermap-aainput.log /tmp/clustermap-aatouch.log /tmp/clustermap-heater.log /tmp/clustermap-gfxstate.log /tmp/clustermap-cover.log /tmp/aacoverart.log $OUT/carplay/ 2>/dev/null
 grep -n -e dio_manager -e libcarplay -e ALTSCREEN111 /mnt/system/etc/eso/production/smartphone_integrator.json > $OUT/carplay/config_lines.txt 2>&1
 grep -n carplay0 /mnt/system/etc/pf*.conf > $OUT/carplay/firewall_lines.txt 2>&1

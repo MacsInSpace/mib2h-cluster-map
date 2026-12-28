@@ -21,6 +21,14 @@
 #define FC_YIELD_MAX_AGE_MS  600000LL   /* 10 minutes without a touch */
 #define FC_YIELD_POLL_MS     500LL      /* stat at most this often */
 
+/*
+ * Off file: the owner hides the phone's map now (green menu, settings page).
+ * Same way out as the yield file, but it never expires and the hook never
+ * removes it, so it also holds when the phone reconnects. In RAM: a restart of
+ * the unit clears it. Idea and first version by jpbp2012.
+ */
+#define FC_OFF_PATH          "/tmp/clustermap.off"
+
 typedef enum {
     FC_YIELD_NONE = 0,   /* no change */
     FC_YIELD_START,      /* the file appeared: give the window up */
@@ -43,6 +51,6 @@ fc_yield_event fc_yield_decide(fc_yield_state *s, int exists, long long mtime, l
 
 /* Controller thread. */
 void fc_yield_init(void);              /* clear a file left from before this gal */
-int  fc_yield_poll(long long now_ms);  /* 1 while yielding; logs each change once */
+int  fc_yield_poll(long long now_ms);  /* 1 while yielding or hidden by the owner; logs each change once */
 
 #endif

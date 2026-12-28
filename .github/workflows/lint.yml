@@ -30,6 +30,10 @@ jobs:
         run: sh tests/unit_shell_lint_test.sh
       - name: Restart entry of the green menu
         run: sh tests/reboot_menu_test.sh
+      - name: CarPlay gives the cockpit to another app (yield file)
+        run: sh tests/carplay_yield_test.sh
+      - name: Hide the phone's map now, show it again
+        run: sh tests/map_hide_test.sh
       - name: Regression guards (tests/regression_guards.sh)
         run: sh tests/regression_guards.sh
       - name: Firmware batch self-test (tests/fw_batch_test.py, fake gal files)

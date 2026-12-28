@@ -88,6 +88,8 @@ update may copy nothing else (guard 14 checks `tools/make_metainfo.py`).
 
 Leave a marker for what you add (`/mnt/app/eso/hmi/lsd/.aacluster_<name>_added`
 and the like) and remove it in `disable_hook.sh` / `greenmenu/GEM/uninstall.sh`.
+An add-on jar goes in both `OWN_FEATURES` (`enable_hook.sh`) and the uninstall's
+list (`disable_hook.sh`); guard 28 checks it.
 The uninstall never removes a file the config still loads, and it must work
 from any half-installed state. Add a scenario to `tests/unit_sim/scenarios.sh`
 if your change adds a new state.
@@ -104,6 +106,9 @@ The unit's shell is **pdksh 5.2.14** and its toolbox is small. Read
 - `expr` is there, but it exits 1 when the result is 0, which stops a
   `set -e` script: write ``N=`expr $N + 1` || :`` or use `awk`.
 - `grep` takes `\|` as plain text: use `grep -e A -e B`.
+- Never search inside a jar or program with `grep`: two units found nothing in
+  a file that had the word (#371, #374). Compare its size with the card's copy
+  (guard 26).
 - The installer runs under `set -eu`. Never end a block (if, case arm, loop,
   `{ }`) with `A && B`; no `! cmd` as a statement; `${1+"$@"}` instead of
   `"$@"`; `echo` expands backslashes (`unit_shell_lint.py` E1-E8; E8: no function named like a shell alias, such as `stop` or `type`).
@@ -244,7 +249,9 @@ When the unit's decoder refuses a picture (`GAL_PLAYER_NVSS_SURVIVE`,
 #169), the player keeps the last picture and waits for the next keyframe.
 If it gives up, it switches to the stock map once and that map stays: it
 never shows the stock map for a moment and comes back, which would be
-jarring while driving. The setting stays off by default until car logs show
+jarring while driving. The one exception is a map that failed in its first two
+minutes (Waze started offline, #354): the player tries again after 30 seconds
+and at most four times (`player/hd_retry.h`, guard 30). The setting stays off by default until car logs show
 it working. The decision logic lives in `player/nvss_refused.h`, and
 `tests/nvss_refused_test.c` tests it against the phones' keyframe patterns
 from testers' logs. Change the two together. The same goes for
@@ -286,6 +293,9 @@ with the settings page checks the rest.
 - Every row on the page works from the page: no grey rows, no card. If a line in
   the settings file isn't enough, add the key to `scripts/apply_setting.sh` (the
   row's `writer`) and to step 4c of `tests/unit_sim/scenarios.sh`.
+- A button runs from the unit's own copy (`gal_dualscreen/pkg/GEM/`), never from
+  `card:`, unless it saves files for the owner to take away (save logs, collect
+  for porting). List its script in `unit_pkg_files` in `scripts/enable_hook.sh`.
 - A row that only works on some units says so (`only`, `needs`), and a new
   `needs` word is written by the installer (`CLUSTERMAP_HAS`).
 
@@ -304,6 +314,20 @@ train to `config/profiles.conf`, or an owner confirms one, change its line in
 `docs/supported_cars.tsv` and run `python3 -I tools/supported_cars.py`. Don't
 edit the page itself. Add the train to the lists in
 `.github/ISSUE_TEMPLATE/1-problem.yml` and `4-works.yml` too.
+
+### 23. A new `train` line on an A6/A7 keeps what the car already had (guard 24)
+
+An Audi A6/A7 C7.5 (`AU57x`) with no `train` line gets NavActiveIgnore and the
+hidden iPhone route by itself. The moment it has a line, it gets only the words
+on that line. Add `navignore` (and `hidenav` if needed) with it, or the map
+goes at a route on a new install, as on `P3634` (v1.2.24) and `P0901` (from
+v1.2.18).
+
+### 24. Check the numbers in a converted class (guard 27)
+
+Old `lsd.jxe` converters write every int constant byte-reversed, and the class
+still loads. Run `python3 tools/fix_swapped_ints.py --check YOUR.jar` on any
+jar with factory classes in it (#383).
 
 ## Port your own car
 

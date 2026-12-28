@@ -10,11 +10,14 @@ Page: every one of those settings is on the page, every menu script is on the pa
 setting that is, or is in GREEN_ONLY with a reason; every script the page runs exists; every
 setting on the page is on docs/Settings.md and every group is on docs/SettingsPage.md.
 """
+import fnmatch
 import os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Menu scripts that stay off the page, and why. A new menu script goes on the page or here.
+# page buttons that save files to the card
+NEEDS_CARD = ('savelogs.sh', 'collect_for_porting.sh')
 GREEN_ONLY = {
     'install.sh': 'replaces the software the page runs in',
     'uninstall.sh': 'the same',
@@ -26,6 +29,8 @@ GREEN_ONLY = {
     'full_frame_720p.sh': 'on the page as CLUSTERMAP_PICTURE',
     'full_frame_1080p.sh': 'on the page as CLUSTERMAP_PICTURE',
     'restart.sh': 'on the page as the installed soft_restart.sh',
+    'map_hide.sh': 'on the page as MAP_SHOWN (Show/hide cluster map)',
+    'map_show.sh': 'on the page as MAP_SHOWN (Show/hide cluster map)',
     'reboot.sh': 'restarts the whole unit, no setting; the power button does the same',
     'speed_badge_circle.sh': 'on the page as CLUSTERMAP_SPEED_BADGE_STYLE',
     'speed_place_top_left.sh': 'on the page as the CLUSTERMAP_SPEED_BADGE_LEFT, _RIGHT, _TOP and _BOTTOM rows',
@@ -78,7 +83,15 @@ def main():
             msd = f.read()
         page = re.findall(r'^(?:switch|tristate|choice|slider)\s+(\w+)', msd, re.M)
         groups = re.findall(r'^group\s+"([^"]+)"', msd, re.M)
-        runs = re.findall(r'"card:ClusterMap/GEM/([^"]+)"', msd)
+        on_card = re.findall(r'"card:ClusterMap/GEM/([^"]+)"', msd)
+        on_unit = re.findall(r'"/mnt/app/eso/lib/gal_dualscreen/pkg/GEM/([^"]+)"', msd)
+        runs = on_card + on_unit
+        # Only what writes files for the owner to take away needs a card (Golf, 2026-12-28).
+        bad += ['the page runs GEM/%s from the card: run it from the unit (gal_dualscreen/pkg/GEM)' % s
+                for s in on_card if s not in NEEDS_CARD]
+        kept = re.search(r'^unit_pkg_files\(\)\n\{.*?^\}', read('scripts', 'enable_hook.sh'), re.M | re.S).group(0)
+        bad += ['the page runs GEM/%s from the unit, but the installer does not keep it there (unit_pkg_files)' % s
+                for s in on_unit if not any(fnmatch.fnmatch('GEM/' + s, k) for k in re.findall(r'GEM/[\w*.]+', kept))]
         doc = read('docs', 'SettingsPage.md')
         bad += ['%s is a menu switch but not on the page' % k for k in keys if k not in page]
         bad += ['%s is on the page but not on docs/Settings.md' % k for k in page if not documented(k, lines)]

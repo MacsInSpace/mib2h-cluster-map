@@ -53,6 +53,22 @@ if [ -f /unit/expect_refuse ]; then
     echo "SCENARIOS-DONE"; exit 0
 fi
 expect install CLUSTERMAP_INSTALL_OK
+# The plain summary agrees with what is on the unit, and "This is free" is the
+# line under the OK line.
+if [ "`grep -c 'IN PLAIN WORDS' /tmp/install.result`" = 1 ] && grep -q 'WHAT TO DO NEXT' /tmp/install.result; then res summary.there PASS -
+else res summary.there FAIL "no summary, or more than one"; fi
+if sed -n '/^CLUSTERMAP_INSTALL_OK/{n;p;}' /tmp/install.result | grep -q '^This is free'; then res summary.free PASS -; else res summary.free FAIL "not under the OK line"; fi
+SUM_CP=no; if grep -q 'libcarplay_cluster.so' /mnt/system/etc/eso/production/smartphone_integrator.json; then SUM_CP=yes; fi
+SUM_SAYS=no; if grep -q '^CarPlay map: installed\.$' /tmp/install.result; then SUM_SAYS=yes; fi
+if [ $SUM_CP = $SUM_SAYS ]; then res summary.carplay PASS $SUM_CP; else res summary.carplay FAIL "says $SUM_SAYS, unit has $SUM_CP"; fi
+SUM_NI=no; if sh $PKG/lsd_jar.sh loaded NavActiveIgnore.jar && [ -s /mnt/app/eso/hmi/lsd/jars/NavActiveIgnore.jar ]; then SUM_NI=yes; fi
+# An Audi or Porsche needs the Audi build (#155). A placeholder for a jar the unit had is another
+# build, as the toolbox's VW one is: the summary is right to say the map will go.
+case "`cat /net/rcc/dev/shmem/version.txt`" in *_AU*|*_POG*)
+    if [ "`wc -c < /mnt/app/eso/hmi/lsd/jars/NavActiveIgnore.jar 2>/dev/null`" != "`wc -c < $PKG/thirdparty/NavActiveIgnore_Audi.jar`" ]; then SUM_NI=no; fi ;;
+esac
+SUM_SAYS=no; if grep -q '^When a route starts: the map should stay' /tmp/install.result; then SUM_SAYS=yes; fi
+if [ $SUM_NI = $SUM_SAYS ]; then res summary.route PASS $SUM_NI; else res summary.route FAIL "says $SUM_SAYS, unit has $SUM_NI"; fi
 # No warning about something this unit does not have.
 if grep -q "older cluster renderer" /tmp/install.result; then res install.no_false_warning FAIL "`grep -m1 'older cluster renderer' /tmp/install.result | cut -c1-90`"; else res install.no_false_warning PASS -; fi
 if [ -f $CARD/_Swdlautorun.txt ] && [ ! -f $CARD/Swdlautorun.txt ]; then res install.autorun_off PASS -; else res install.autorun_off FAIL "Swdlautorun.txt still armed"; fi
@@ -261,7 +277,7 @@ if [ -f $AW ]; then
         if grep -q 'find \$BASE_DIR/lsd/jars' $OJ/lsd.sh; then [ -f $OJ/jars/$1 ]
         else grep -v '^[ 	]*#' $OJ/lsd.sh | grep -q "/$1"; fi
     }
-    for o in SPEED_BADGE:ClusterMapSpeed.jar AA_TOUCH_CURSOR:ClusterMapAaTouch.jar SOFTKEY_DPAD:ClusterMapSoftkeys.jar AA_INPUT_LOG:ClusterMapAaTouch.jar; do
+    for o in SPEED_BADGE:ClusterMapSpeed.jar AA_TOUCH_CURSOR:ClusterMapAaTouch.jar CP_TOUCH_CURSOR:ClusterMapAaTouch.jar SOFTKEY_DPAD:ClusterMapSoftkeys.jar AA_INPUT_LOG:ClusterMapAaTouch.jar; do
         ok=CLUSTERMAP_${o%%:*}; oj_=${o#*:}; OD=`pv GAL_PLAYER_NVSS_DIRECT`
         case " `pv CLUSTERMAP_HAS` " in
             *" ownjava "*)
@@ -281,6 +297,31 @@ if [ -f $AW ]; then
                 if [ -f /mnt/app/eso/lib/gal_dualscreen/speed_badge_direct.mark ] || oj $oj_; then res apply.own_${o%%:*}_nothing FAIL "left behind"; else res apply.own_${o%%:*}_nothing PASS -; fi ;;
         esac
     done
+    # GAL_VC_LAYOUTS=auto: both map layouts on Audi 1440x455, off elsewhere
+    case "`cat /net/rcc/dev/shmem/version.txt`" in
+        *_AUG22_*) VL=72:3:33/74:3:20,102,101,33 ;;
+        *_AU37x_*|*_AU276_*) VL=70:3:33/72:3:33/74:3:20,102,101,33 ;;
+        *) VL=0 ;;
+    esac
+    if [ "`pv GAL_VC_LAYOUTS`" = "$VL" ]; then res conf.layouts PASS -; else res conf.layouts FAIL "`pv GAL_VC_LAYOUTS`, expected $VL"; fi
+    # the roller on Audi and Porsche BAP cockpits, and the clearer spoken directions
+    if [ "`pv CLUSTERMAP_CARPLAY`" != 0 ] && grep -q libcarplay_cluster /mnt/system/etc/eso/production/smartphone_integrator.json 2>/dev/null; then
+        SI=/mnt/system/etc/eso/production/smartphone_integrator.json
+        BZ=`sed -n 's/^BAPZOOM_LSD_SIZES="\(.*\)"$/\1/p' /mnt/app/eso/lib/gal_dualscreen/pkg/enable_hook.sh /mnt/app/eso/lib/gal_dualscreen/pkg/scripts/enable_hook.sh 2>/dev/null | head -1`
+        if [ -z "$BZ" ]; then res apply.bapzoom_list FAIL "BAPZOOM_LSD_SIZES not found on the unit"; fi
+        case " $BZ " in *" `wc -c < /ifs/lsd.jxe | sed 's/ //g'` "*)
+            aw bapzoom_1 CLUSTERMAP_CARPLAY_WHEEL_ZOOM 1
+            if oj ClusterMapBapZoom.jar && oj ClusterMapStart.jar; then res apply.bapzoom_in PASS -; else res apply.bapzoom_in FAIL "not loaded"; fi
+            aw bapzoom_rev CLUSTERMAP_CARPLAY_WHEEL_ZOOM reverse
+            if oj ClusterMapBapZoom.jar && [ -f /mnt/app/eso/lib/gal_dualscreen/wheel_zoom_reverse ]; then res apply.bapzoom_reverse PASS -; else res apply.bapzoom_reverse FAIL -; fi
+            aw bapzoom_auto CLUSTERMAP_CARPLAY_WHEEL_ZOOM auto
+            if [ -f $OJ/jars/ClusterMapBapZoom.jar ] || [ -f $OJ/jars_off/ClusterMapBapZoom.jar ] || [ -f $OJ/jars/ClusterMapStart.jar ] || [ -f /mnt/app/eso/lib/gal_dualscreen/wheel_zoom_reverse ]; then res apply.bapzoom_out FAIL "left behind"; else res apply.bapzoom_out PASS -; fi ;;
+        esac
+        aw navvoice_48 CLUSTERMAP_CARPLAY_NAV_VOICE 48
+        if grep -q CLUSTERMAP_NAV_VOICE=48 $SI; then res apply.navvoice_in PASS -; else res apply.navvoice_in FAIL "`tail -1 /tmp/clustermap_apply.log 2>/dev/null`"; fi
+        aw navvoice_0 CLUSTERMAP_CARPLAY_NAV_VOICE 0
+        if grep -q CLUSTERMAP_NAV_VOICE $SI; then res apply.navvoice_out FAIL "left behind"; else res apply.navvoice_out PASS -; fi
+    fi
     # the two reset buttons: back to exactly what the install worked out
     sh $MS/mset.sh set mib-cluster-map GAL_SECONDARY_DPI 201 > /tmp/gem_apply_dpi.out 2>&1
     sizes() { grep -E '^(GAL_SECONDARY_DPI|GAL_SECONDARY_INSETS|CLUSTERMAP_AA_[A-Z]*|CLUSTERMAP_CARPLAY_(SCALE|FRAME|FRAME_SCALE|INSETS|INSETS_PX|TOP|BOTTOM|LEFT|RIGHT))=' $1 | $T/sort; }
@@ -304,6 +345,24 @@ if [ -f $AW ]; then
     mv $CARD/ClusterMap.out $PKG
     run_update afterpage; expect afterpage CLUSTERMAP_INSTALL_OK
     if [ "`pv GAL_SECONDARY_INSETS`" = "$WANT" ]; then res apply.survives_install PASS -; else res apply.survives_install FAIL "`pv GAL_SECONDARY_INSETS`, want $WANT"; fi
+    # The page's buttons with the card out: everything but the two that save files to it.
+    mv $PKG $CARD/ClusterMap.out
+    snap /tmp/snapb0
+    while read -r A I P; do
+        [ "$A" = A ] || continue
+        case "$P" in card:*savelogs.sh|card:*collect_for_porting.sh) continue ;; esac
+        case "$P" in */GEM/*) ;; *) continue ;; esac
+        # the page's own removal is run in 5 (settings.off)
+        case "$P" in *opt_settings_off.sh) if [ -f "$P" ]; then res button.$I PASS -; else res button.$I FAIL "$P is not on the unit"; fi; continue ;; esac
+        sh $MS/mset.sh run mib-cluster-map $I > /tmp/gem_button_$I.out 2>&1; c=$?
+        if N=`shell_noise /tmp/gem_button_$I.out`; then res button.$I FAIL "`echo "$N" | head -2`"
+        elif [ $c -ne 0 ] || grep -q -e 'not found on' -e 'not on this card' -e 'incomplete' /tmp/gem_button_$I.out; then res button.$I FAIL "rc=$c `tail -1 /tmp/gem_button_$I.out`"
+        else res button.$I PASS -; fi
+    done < $MS/apps/mib-cluster-map.idx
+    snap /tmp/snapb1
+    if $T/cmp -s /tmp/snapb0 /tmp/snapb1; then res button.unit_unchanged PASS -
+    else res button.unit_unchanged FAIL "`$T/diff /tmp/snapb0 /tmp/snapb1 | grep '^[<>]' | head -4`"; fi
+    mv $CARD/ClusterMap.out $PKG
     # back to the state before, for the menu tests below
     cp /tmp/writer_own.bak $OWN; run_update pageback; expect pageback CLUSTERMAP_INSTALL_OK
     snap /tmp/snapw1
@@ -321,13 +380,18 @@ fi
 if grep -q '^CLUSTERMAP_HAS=.*ownjava' $PC 2>/dev/null; then
     cp $OWN /tmp/own4d.bak 2>/dev/null || : > /tmp/own4d.bak
     for k in SPEED_BADGE AA_TOUCH_CURSOR SOFTKEY_DPAD; do echo "CLUSTERMAP_$k=1" >> $OWN; done
+    echo CLUSTERMAP_CARPLAY_WHEEL_ZOOM=reverse >> $OWN
     run_update ownon; expect ownon CLUSTERMAP_INSTALL_OK
+    BZ=`sed -n 's/^BAPZOOM_LSD_SIZES="\(.*\)"$/\1/p' /mnt/app/eso/lib/gal_dualscreen/pkg/enable_hook.sh /mnt/app/eso/lib/gal_dualscreen/pkg/scripts/enable_hook.sh 2>/dev/null | head -1`
+    case " $BZ " in *" `wc -c < /ifs/lsd.jxe | sed 's/ //g'` "*)
+        if [ -f /mnt/app/eso/hmi/lsd/jars/ClusterMapBapZoom.jar ]; then res own.bapzoom_in PASS -; else res own.bapzoom_in FAIL "not added"; fi ;;
+    esac
     OL=/mnt/app/eso/hmi/lsd
     if [ -f $OL/jars/ClusterMapStart.jar ] && [ -f $OL/jars/ClusterMapSpeed.jar ] && [ -f $OL/jars/ClusterMapAaTouch.jar ] && [ -f $OL/jars/ClusterMapSoftkeys.jar ]; then res own.all_in PASS -
     else res own.all_in FAIL "`ls $OL/jars | grep ClusterMap | $T/tr '\n' ' '`"; fi
     : > "$PKG/UNINSTALL.txt"; run_update ownoff; rm -f "$PKG/UNINSTALL.txt"
-    OB=`ls $OL/jars $OL/jars_off 2>/dev/null | grep 'ClusterMap\(Start\|Speed\|AaTouch\|Softkeys\)' | $T/tr '\n' ' '`
-    if [ -z "$OB" ] && ! grep -q 'ClusterMapStart\|ClusterMapSpeed\|ClusterMapAaTouch\|ClusterMapSoftkeys' $OL/lsd.sh; then res own.uninstalled PASS -; else res own.uninstalled FAIL "left: $OB"; fi
+    OB=`ls $OL/jars $OL/jars_off 2>/dev/null | grep 'ClusterMap\(Start\|Speed\|AaTouch\|Softkeys\|BapZoom\)' | $T/tr '\n' ' '`
+    if [ -z "$OB" ] && ! grep -q 'ClusterMapStart\|ClusterMapSpeed\|ClusterMapAaTouch\|ClusterMapSoftkeys\|ClusterMapBapZoom' $OL/lsd.sh; then res own.uninstalled PASS -; else res own.uninstalled FAIL "left: $OB"; fi
     run_update ownback; expect ownback CLUSTERMAP_INSTALL_OK
     cp /tmp/own4d.bak $OWN; run_update ownplain; expect ownplain CLUSTERMAP_INSTALL_OK
 fi
@@ -371,7 +435,8 @@ if [ -d $PKG/settings ]; then
     else
         if grep -q '^MSET_INSTALL_OK' /tmp/gem_settings_on.out && [ -f $L/mibsettings/BY_CLUSTERMAP ]; then res settings.on PASS -
         else res settings.on FAIL "`tail -3 /tmp/gem_settings_on.out`"; fi
-        sh $PKG/GEM/opt_settings_off.sh > /tmp/gem_settings_off.out 2>&1
+        # as the page runs it: from the unit's own copy
+        sh /mnt/app/eso/lib/gal_dualscreen/pkg/GEM/opt_settings_off.sh > /tmp/gem_settings_off.out 2>&1
         snap /tmp/snaps1
         if settings_there; then res settings.off FAIL "still there"; else res settings.off PASS -; fi
         $T/diff /tmp/snaps0 /tmp/snaps1 | grep '^[<>]' > /tmp/settings_diff
@@ -459,22 +524,26 @@ COVER_BIN=/mnt/app/eso/lib/gal_dualscreen/carplay_cover
 setconf() { sed "s|^#*$1=.*|$1=$2|" $PKG/gal_dualscreen.conf > /tmp/conf.new && cp /tmp/conf.new $PKG/gal_dualscreen.conf; }
 jars() { for j in $PKG/thirdparty/VCAndroidAuto*.jar; do echo "$1" > $j; done; }
 gone() { if [ -f $COVER_BIN ]; then res "$1" FAIL "carplay_cover is there"; else res "$1" PASS -; fi; }
-setconf CLUSTERMAP_MUSIC_INFO 1; setconf CLUSTERMAP_CARPLAY_COVER 1
-jars "a build without it"
+# Without the track info asked for, no jar of this card is loaded.
+setconf CLUSTERMAP_MUSIC_INFO 0; setconf CLUSTERMAP_TURN_INFO 0; setconf CLUSTERMAP_CARPLAY_COVER 1
+jars "another build than any the unit has"
 run_update cover_oldjar; expect cover_oldjar CLUSTERMAP_INSTALL_OK
 expect cover_oldjar "CarPlay cover art: not installed"
 gone cover_oldjar.absent
+setconf CLUSTERMAP_MUSIC_INFO 1
 jars "a build with CarPlayCover.class"
 run_update cover; expect cover CLUSTERMAP_INSTALL_OK
 # Only a jar lsd.sh starts counts: one that is just lying there shows nothing
 # (a unit with its owner's own older jar loaded keeps that one).
 CVJ=/mnt/app/eso/hmi/lsd; CVLOADED=; CVDISK=
 for j in VCAndroidAuto.jar VCAndroidAutoMusic.jar VCAndroidAutoTurns.jar; do
-    grep -q CarPlayCover $CVJ/jars/$j 2>/dev/null || continue
+    # The card's own build, as the installer tells it (#371); a real one from
+    # an earlier scenario is another build than these stand-ins.
+    $T/cmp -s $PKG/thirdparty/$j $CVJ/jars/$j 2>/dev/null || continue
     CVDISK="$CVDISK $j"
     if grep -v '^[ 	]*#' $CVJ/lsd.sh | grep -q "lsd/jars/$j"; then CVLOADED="$CVLOADED $j"; fi
 done
-echo "cover: jars with CarPlayCover on the unit:${CVDISK:- none}; loaded:${CVLOADED:- none}"
+echo "cover: the card's jars on the unit:${CVDISK:- none}; loaded:${CVLOADED:- none}"
 if [ -n "$CPWH" ] && [ -n "$CVLOADED" ]; then
     expect cover "CarPlay cover art: on"
     if [ -x $COVER_BIN ] && $T/cmp -s $PKG/carplay/carplay_cover $COVER_BIN; then res cover.installed PASS -
@@ -489,5 +558,54 @@ setconf CLUSTERMAP_CARPLAY_COVER 1
 run_update cover_on; expect cover_on CLUSTERMAP_INSTALL_OK
 : > "$PKG/UNINSTALL.txt"; run_update cover_un; rm -f "$PKG/UNINSTALL.txt"
 expect cover_un CLUSTERMAP_UNINSTALL_OK; gone cover_un.removed
+# 13. what most owners do: this card over the last release (run.sh mounts it
+#     as /prev). Their own setting is kept, every file is what a clean install
+#     of this card puts there, and the uninstall still gives the unit back.
+newcard() {   # $1 = /prev or /card
+    rm -rf $PKG; cp -R $1/ClusterMap $PKG
+    if [ -x /sim/profile_check ]; then cp /sim/profile_check $PKG/profile_check; fi
+}
+shipped() { grep -v -e 'gal_dualscreen[a-z_.]*\.conf' -e '\.original' -e '\.before_' -e '/pkg/' "$1" > "$2"; }
+if [ -d /prev/ClusterMap ]; then
+    # The owner's own toolbox NavActiveIgnore.jar, where the unit files have a
+    # placeholder for it: replaced by the update, given back by the uninstall.
+    NAVJ=/mnt/app/eso/hmi/lsd/jars/NavActiveIgnore.jar
+    if [ -f $NAVJ ]; then
+        case "`cat /net/rcc/dev/shmem/version.txt`" in
+            *_AU*|*_POG*|*_VWG11_*) ;;
+            *) cp /prev/ClusterMap/thirdparty/NavActiveIgnore.jar $NAVJ; echo "upgrade: the owner's own NavActiveIgnore.jar" ;;
+        esac
+    fi
+    snap /tmp/snapu0
+    newcard /prev; setconf GAL_SECONDARY_UI_THEME 2
+    run_update prev
+    if grep -q "NOT SUPPORTED" /tmp/prev.result; then res prev PASS "new train: the last release refused it"
+    else expect prev CLUSTERMAP_INSTALL_OK; fi
+    newcard /card
+    run_update upgrade; expect upgrade CLUSTERMAP_INSTALL_OK
+    snap /tmp/snapu1
+    if grep -q CLUSTERMAP_INSTALL_OK /tmp/prev.result; then
+        if grep -q '^GAL_SECONDARY_UI_THEME=2' $IC; then res upgrade.keeps_setting PASS -; else res upgrade.keeps_setting FAIL "the owner's GAL_SECONDARY_UI_THEME=2 is gone"; fi
+        # The toolbox's NavActiveIgnore.jar has reversed event numbers (#383).
+        if [ "`wc -c < /mnt/app/eso/hmi/lsd/jars/NavActiveIgnore.jar 2>/dev/null`" = 27179 ]; then
+            case "`cat /net/rcc/dev/shmem/version.txt`" in
+                *_VWG11_*) res upgrade.navignore PASS "left alone on this interface" ;;
+                *) res upgrade.navignore FAIL "the old NavActiveIgnore.jar is still there" ;;
+            esac
+        else res upgrade.navignore PASS -; fi
+    fi
+    : > "$PKG/UNINSTALL.txt"; run_update upgrade_un; rm -f "$PKG/UNINSTALL.txt"
+    expect upgrade_un CLUSTERMAP_UNINSTALL_OK
+    snap /tmp/snapu2
+    # lsd.sh.before_<jar> is the copy from before the last edit, so it changes
+    # with every edit on purpose; lsd.sh itself has to be the original again.
+    for u in 0 2; do grep -v 'lsd\.sh\.before_' /tmp/snapu$u > /tmp/snapu${u}r; done
+    same upgrade.uninstall_restores /tmp/snapu0r /tmp/snapu2r; nohook upgrade_un.config
+    newcard /card
+    run_update clean; expect clean CLUSTERMAP_INSTALL_OK
+    snap /tmp/snapu3
+    shipped /tmp/snapu1 /tmp/snapu1s; shipped /tmp/snapu3 /tmp/snapu3s
+    same upgrade.same_as_clean /tmp/snapu3s /tmp/snapu1s
+fi
 mkdir -p /out && cp /tmp/*.out /tmp/*.result /tmp/snap* /tmp/stub_calls.txt /out/ 2>/dev/null
 echo "SCENARIOS-DONE"

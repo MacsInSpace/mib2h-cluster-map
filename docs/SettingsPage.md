@@ -4,7 +4,7 @@ Since v1.2.23 the card can add a page to the car's own menu where you change
 the cluster map's settings by touch: no green menu, no editing on a computer.
 It is **off until you switch it on**, and it is still a test: seen working,
 saving included, on a VW Golf (`P4521`) and on an Audi A3 (`P5089`) and A4 B9
-(`K3346`). On every other car below it has only been checked on a computer
+(`K3346`), and opened from the row menu on a VW with `K3342`. On every other car below it has only been checked on a computer
 against that car's firmware.
 
 The page comes from a separate project,
@@ -42,12 +42,13 @@ Choose **Cluster map**, a group, then a setting. Picking a value saves it.
 
 | Group | Settings and buttons |
 |---|---|
+| First row, no group: Show/hide cluster map | Show or Hide, at once (Android Auto and CarPlay). A restart of the unit shows it again |
 | Android Auto | Map on/off, day/night, start-up splash, restart the map now, picture size, decoder and its check, keep the phone's map, less lag, keep the map during a route, keep the turn arrows |
 | CarPlay | Map on/off, what it shows (map, turn card), where the turn card goes, keep the map during a route, speed limit, compass, arrival time |
 | Android Auto: size and position | Map size (DPI), and moving the car and the cards down, up, right or left |
 | CarPlay: size and position | Map size, and the same four moves |
 | Speed over the map | On/off, look, red over the limit, size, place, status. Only on the Audis this add-on fits |
-| Touchpad and soft keys | The MMI touchpad as a cursor in Android Auto, its speed, edge taps, drag and look, the soft keys around the knob as arrows. The same Audis |
+| Touchpad and soft keys | The MMI touchpad as a cursor in Android Auto and in CarPlay, its speed, edge taps, drag and look, the soft keys around the knob as arrows. The same Audis |
 | Help | Status check, save logs, collect files for porting, performance figures, settings page off |
 
 Two more groups, **Keys** and **Media and calls** (under **Model specific** >
@@ -84,8 +85,9 @@ from it. The map itself always fills the picture, so on an empty road you may
 see little change. The CarPlay numbers are in cockpit pixels. **Back to this car's tested values**,
 the last row of each size group, undoes all of that group's changes at once.
 
-**Buttons** (status, logs, checks) need the card in the unit. The page shows
-the script's last line; the full text is in the green menu.
+**Buttons** work without the card too, except **Save logs to SD** and **Collect
+files for porting**, which save files to it. The page shows the script's last
+line; the full text is in the green menu.
 
 Only in the green menu: install, uninstall, switching to turn arrows without
 the map, and the large porting collect.
@@ -126,7 +128,7 @@ Any of these, then reboot. The cluster map itself stays.
 - On the page: **Help** > **Settings page OFF**
 - Green menu: `ClusterMapSupport` > **8. Settings page on the screen OFF**
 
-Each needs the card in the unit. If you installed the page from
+The green menu needs the card in the unit; the page does not. If you installed the page from
 mib-settings' own card, use that card to remove it.
 
 ## If something is wrong

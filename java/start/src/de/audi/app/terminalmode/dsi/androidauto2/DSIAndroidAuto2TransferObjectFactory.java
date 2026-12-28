@@ -15,7 +15,8 @@ import org.dsi.ifc.androidauto2.ServiceConfiguration;
  * the speed over the cockpit map), AaInputLog, AaTouch and AaTouchKnob
  * (ClusterMapAaTouch.jar, the Android Auto touchpad cursor) and SoftkeyDpad
  * (ClusterMapSoftkeys.jar, the soft keys around the knob as a D-pad, for
- * CarPlay too). Each does nothing until its own setting is on.
+ * CarPlay too), and BapZoom (ClusterMapBapZoom.jar, the roller zooms the
+ * CarPlay map). Each does nothing until its own setting is on.
  *
  * createServiceConfiguration is as stock, except that with the touchpad
  * cursor on it is the cursor's (local.clustermap.AaTouchConfig.create(),
@@ -27,7 +28,7 @@ public class DSIAndroidAuto2TransferObjectFactory implements IDSIAndroidAuto2Tra
     private static final String[] FEATURES = {
         "local.clustermap.SpeedBadge", "local.clustermap.SpeedPlace",
         "local.clustermap.AaInputLog", "local.clustermap.AaTouch", "local.clustermap.AaTouchKnob",
-        "local.clustermap.SoftkeyDpad",
+        "local.clustermap.SoftkeyDpad", "local.clustermap.BapZoom",
     };
     private static boolean started;
 

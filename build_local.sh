@@ -54,11 +54,12 @@ build_hook() {
     $P-readelf -d build/libgal_hook.so | grep NEEDED
     # CarPlay: one library for dio_manager'"'"'s single LD_PRELOAD entry --
     # harman-f'"'"'s cluster-stream hook, unmodified and with its own build flags,
-    # plus the launcher that starts carplay_cluster.sh.
+    # plus the launcher that starts carplay_cluster.sh and the optional CarPlay
+    # navigation voice rate (carplay/nav_voice.c, off unless set).
     A=thirdparty/mhi2_altscreen_carplay
     $P-gcc -shared -fPIC -mfloat-abi=softfp -O2 -std=gnu99 -Wall -Wextra -I$A/include \
         $A/libaltscreen111_gen2.c $A/src/alt111_profile.c $A/src/alt111_control.c \
-        $A/src/alt111_video.c $A/src/alt111_resync.c carplay/carplay_launcher.c \
+        $A/src/alt111_video.c $A/src/alt111_resync.c carplay/carplay_launcher.c carplay/nav_voice.c \
         -Wl,-soname,libcarplay_cluster.so -lsocket -o build/libcarplay_cluster.so
     $P-strip --strip-debug build/libcarplay_cluster.so
     # CarPlay cover art (CLUSTERMAP_CARPLAY_COVER): a program of its own.
@@ -191,6 +192,8 @@ build_java() {
   "$ROOT/java/aatouch/build.sh" "$ROOT/build"
   # ClusterMapSoftkeys.jar: the soft keys around the knob as a D-pad.
   "$ROOT/java/softkeys/build.sh" "$ROOT/build"
+  # ClusterMapBapZoom.jar: the roller zooms the CarPlay map on BAP cockpits.
+  "$ROOT/java/bapzoom/build.sh" "$ROOT/build"
   # The A3 8V Android Auto cover art (java/androidadio, #195), built against
   # stand-ins of the stock classes, so no firmware file is needed.
   "$ROOT/java/androidadio/build.sh" "$ROOT/build"
@@ -257,6 +260,9 @@ build_java() {
   ( LC_ALL=C "$ROOT/tests/softkeydpad_logic_test.sh" "$ROOT/build/ClusterMapSoftkeys.jar" ||
       { echo "REJECTED: tests/softkeydpad_logic_test.sh failed"; exit 1; } ) > "$TL/softkeydpad.log" 2>&1 &
   tpid+=($!); tname+=(softkeydpad)
+  ( LC_ALL=C "$ROOT/tests/bapzoom_logic_test.sh" "$ROOT/build/ClusterMapBapZoom.jar" ||
+      { echo "REJECTED: tests/bapzoom_logic_test.sh failed"; exit 1; } ) > "$TL/bapzoom.log" 2>&1 &
+  tpid+=($!); tname+=(bapzoom)
   tfail=0
   for i in "${!tpid[@]}"; do
     if ! wait "${tpid[$i]}"; then
@@ -287,14 +293,18 @@ package() {
   wc -c < "$ROOT/tools/nvprobe/clip_800x480.h264" | tr -d ' ' > "$D/hwcheck/clip_800x480.size"
   mkdir -p "$D/carplay"
   cp "$ROOT/build/libcarplay_cluster.so" "$ROOT/build/carplay_cover" "$ROOT/carplay/carplay_cluster.sh" "$D/carplay/"
-  cp "$ROOT/build/ClusterMapWheelZoom.jar" "$ROOT/build/ClusterMapNavAsiaZoom.jar" "$ROOT/build/ClusterMapVWWheelZoom.jar" "$ROOT/build/ClusterMapGfxKeep.jar" "$ROOT/build/ClusterMapStart.jar" "$ROOT/build/ClusterMapSpeed.jar" "$ROOT/build/ClusterMapAaTouch.jar" "$ROOT/build/ClusterMapSoftkeys.jar" "$ROOT/build/AAcoverart_hook.jar" "$ROOT/build/VCViewSwitch.jar" "$ROOT/build/A3JavaBootstrap.jar" "$D/carplay/"
+  cp "$ROOT/build/ClusterMapWheelZoom.jar" "$ROOT/build/ClusterMapNavAsiaZoom.jar" "$ROOT/build/ClusterMapVWWheelZoom.jar" "$ROOT/build/ClusterMapGfxKeep.jar" "$ROOT/build/ClusterMapStart.jar" "$ROOT/build/ClusterMapSpeed.jar" "$ROOT/build/ClusterMapAaTouch.jar" "$ROOT/build/ClusterMapSoftkeys.jar" "$ROOT/build/ClusterMapBapZoom.jar" "$ROOT/build/AAcoverart_hook.jar" "$ROOT/build/VCViewSwitch.jar" "$ROOT/build/A3JavaBootstrap.jar" "$D/carplay/"
   cp "$ROOT/thirdparty/mhi2_altscreen_carplay/LICENSE" "$D/carplay/mhi2_altscreen_carplay.LICENSE"
   # The install scripts treat their own folder as the package root.
   cp "$ROOT"/scripts/enable_hook.sh "$ROOT"/scripts/disable_hook.sh "$ROOT"/scripts/collect_logs.sh \
      "$ROOT"/scripts/turn_by_turn.sh "$ROOT"/scripts/lsd_jar.sh "$D/"
   mkdir -p "$D/thirdparty" && cp "$ROOT"/thirdparty/mib2-android-auto-vc/VCAndroidAuto.jar "$ROOT"/thirdparty/mib2-android-auto-vc/VCAndroidAutoMusic.jar "$ROOT"/thirdparty/mib2-android-auto-vc/VCAndroidAutoMusic_K3342.jar "$ROOT"/thirdparty/mib2-android-auto-vc/VCAndroidAutoTurns.jar "$ROOT"/thirdparty/mib2-android-auto-vc/VCAndroidAutoTurns_K3342.jar "$D/thirdparty/" && \
      cp "$ROOT"/thirdparty/mib2-android-auto-vc/LICENSE "$D/thirdparty/VCAndroidAuto.LICENSE"
-  cp "$ROOT"/thirdparty/mib2-toolbox/NavActiveIgnore.jar "$D/thirdparty/" && cp "$ROOT"/thirdparty/mib2-toolbox/LICENSE "$D/thirdparty/NavActiveIgnore.LICENSE"
+  # Its int constants are byte-reversed; repaired here (tools/fix_swapped_ints.py, #383).
+  python3 -I "$ROOT/tools/fix_swapped_ints.py" "$ROOT/thirdparty/mib2-toolbox/NavActiveIgnore.jar" "$D/thirdparty/NavActiveIgnore.jar" >/dev/null &&
+     python3 -I "$ROOT/tools/fix_swapped_ints.py" --check "$D/thirdparty/NavActiveIgnore.jar" ||
+     { echo "REJECTED: NavActiveIgnore.jar not repaired"; exit 1; }
+  cp "$ROOT"/thirdparty/mib2-toolbox/LICENSE "$D/thirdparty/NavActiveIgnore.LICENSE"
   # The Audi build, for AU57x (thirdparty/navactiveignore-audi/README.md).
   cp "$ROOT"/thirdparty/navactiveignore-audi/NavActiveIgnore.jar "$D/thirdparty/NavActiveIgnore_Audi.jar" && \
      cp "$ROOT"/thirdparty/navactiveignore-audi/LICENSE "$D/thirdparty/NavActiveIgnore_Audi.LICENSE"
@@ -307,7 +317,8 @@ package() {
      "$ROOT/scripts/lib_cluster_frame.sh" "$ROOT/scripts/full_frame.sh" "$ROOT/scripts/menu_switch.sh" "$ROOT/scripts/soft_restart.sh" \
      "$ROOT/scripts/lib_keep_settings.sh" "$ROOT/scripts/unit_probe.sh" "$ROOT/scripts/lib_settings_app.sh" \
      "$ROOT/scripts/lib_carplay_view.sh" "$ROOT/scripts/apply_setting.sh" \
-     "$ROOT/scripts/reset_aa_size.sh" "$ROOT/scripts/reset_carplay_size.sh" "$D/scripts/"
+     "$ROOT/scripts/reset_aa_size.sh" "$ROOT/scripts/reset_carplay_size.sh" \
+     "$ROOT/scripts/map_hide.sh" "$ROOT/scripts/map_show.sh" "$D/scripts/"
   cp "$ROOT"/greenmenu/GEM/*.sh "$D/GEM/"
   # The settings page (mib-settings), only when its build folder is given: installed by the
   # green menu switch alone, never by the installer.
@@ -372,9 +383,13 @@ package() {
   # The cockpit picture's brightness for the touchpad cursor (player/picture.h).
   c++ -std=c++11 -O1 "$ROOT/tests/cursor_picture_test.cc" -o "$ROOT/build/cursor_picture_test" &&
      "$ROOT/build/cursor_picture_test" >/dev/null || { echo "REJECTED: tests/cursor_picture_test.cc failed"; exit 1; }
+  c++ -std=c++11 -O1 -Wall -Werror "$ROOT/tests/hd_retry_test.cc" -o "$ROOT/build/hd_retry_test" &&
+     "$ROOT/build/hd_retry_test" >/dev/null || { echo "REJECTED: tests/hd_retry_test.cc failed"; exit 1; }
+  cc -O1 -I "$ROOT/carplay" "$ROOT/tests/nav_voice_test.c" -o "$ROOT/build/nav_voice_test" &&
+     "$ROOT/build/nav_voice_test" >/dev/null || { echo "REJECTED: tests/nav_voice_test.c failed"; exit 1; }
   bad=$(perl -ne 'if (/\r|[^\x00-\x7F]/) { print "$ARGV\n"; close ARGV }' "$D"/*.sh "$D"/scripts/*.sh "$D"/GEM/*.sh "$D"/final/*.sh "$D"/carplay/*.sh "$S"/Custom/GreenMenu/*.esd "$D"/gal_dualscreen.conf | sort -u)
   [ -z "$bad" ] || { echo "REJECTED: CR or non-ASCII in: $bad"; exit 1; }
-  (cd "$D" && shasum -a 256 libgal_hook.so stream-player profile_check hwcheck/nvprobe hwcheck/clip_800x480.h264 profiles.conf lib/libdmdt_flush.so carplay/libcarplay_cluster.so carplay/carplay_cover carplay/ClusterMapWheelZoom.jar carplay/ClusterMapNavAsiaZoom.jar carplay/ClusterMapVWWheelZoom.jar carplay/ClusterMapGfxKeep.jar carplay/ClusterMapStart.jar carplay/ClusterMapSpeed.jar carplay/ClusterMapAaTouch.jar carplay/ClusterMapSoftkeys.jar carplay/AAcoverart_hook.jar carplay/VCViewSwitch.jar carplay/A3JavaBootstrap.jar > SHA256SUMS.txt)
+  (cd "$D" && shasum -a 256 libgal_hook.so stream-player profile_check hwcheck/nvprobe hwcheck/clip_800x480.h264 profiles.conf lib/libdmdt_flush.so carplay/libcarplay_cluster.so carplay/carplay_cover carplay/ClusterMapWheelZoom.jar carplay/ClusterMapNavAsiaZoom.jar carplay/ClusterMapVWWheelZoom.jar carplay/ClusterMapGfxKeep.jar carplay/ClusterMapStart.jar carplay/ClusterMapSpeed.jar carplay/ClusterMapAaTouch.jar carplay/ClusterMapSoftkeys.jar carplay/ClusterMapBapZoom.jar carplay/AAcoverart_hook.jar carplay/VCViewSwitch.jar carplay/A3JavaBootstrap.jar > SHA256SUMS.txt)
   python3 "$ROOT/tools/make_metainfo.py" "$S" "${RELEASE_VERSION:-$BUILD_ID}"
   VER=${RELEASE_VERSION:-$BUILD_ID}
   # The zip goes beside sdcard/, not into it: sdcard/ is what owners copy.

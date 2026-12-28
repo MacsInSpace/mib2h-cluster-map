@@ -55,6 +55,8 @@ def extras(w):
     out = []
     if {'arrows', 'info', 'infok3342'} & set(w):
         out.append('track and turn info')
+    if 'k3663keys' in w:
+        out.append('CarPlay song title')
     if 'aacover' in w:
         out.append('cover art')
     if {'wheelzoom', 'navasiazoom', 'vwwheelzoom'} & set(w):
