@@ -55,6 +55,7 @@ extern "C" {
 #include <libavutil/avutil.h>
 #include <libavutil/cpu.h>
 #include "nvss_refused.h"
+#include "hd_retry.h"
 #include "nvss_split.h"
 }
 
@@ -1062,26 +1063,45 @@ static void nvss_close() {}
 static void nvss_disable_for_boot(const char*) {}
 #endif
 
-/* The frame this player was started for has failed on this boot already. */
-static bool hd_failed_this_boot(int w, int h) {
-    char buf[32] = {0};
+/* The frame this player was started for has failed on this boot already
+ * (player/hd_retry.h: how often and when). */
+static bool hd_failed_read(int w, int h, HdFailed* f) {
+    char buf[64] = {0};
     int fd = open(HD_FAILED_MARKER, O_RDONLY);
     if (fd < 0) return false;
     ssize_t n = read(fd, buf, sizeof(buf) - 1);
     close(fd);
-    int fw = 0, fh = 0;
-    return n > 0 && sscanf(buf, "%dx%d", &fw, &fh) == 2 && fw == w && fh == h;
+    return n > 0 && hd_failed_parse(buf, f) && f->w == w && f->h == h;
+}
+static bool hd_failed_this_boot(int w, int h) {
+    HdFailed f;
+    return hd_failed_read(w, h, &f);
 }
 
 /* Second decoder failure on a 720p/1080p frame: no software HD (172 % CPU,
  * it once took Android Auto down, #169). The car's map comes back when the
- * player ends; later players on this boot stay idle for this frame. */
+ * player ends. nextboot: the next players on this boot try again, a few times,
+ * later each time (#354); only after the last the smaller frame is saved.
+ * stock and restart: later players on this boot stay idle for this frame. */
+static uint64_t g_hdStartedUs = 0;        /* when this player began decoding */
 static void hd_recover(int w, int h, const char* why) {
-    char buf[32];
-    int n = snprintf(buf, sizeof(buf), "%dx%d\n", w, h);
+    char buf[64];
+    HdFailed before;
+    bool had = hd_failed_read(w, h, &before);
+    uint64_t now = now_us();
+    unsigned fails = hd_fail_count(had ? &before : NULL,
+                                   g_hdStartedUs ? (now - g_hdStartedUs) / 1000000ULL : 0u);
+    int n = snprintf(buf, sizeof(buf), "%dx%d %u %llu\n", w, h, fails,
+                     (unsigned long long)(now / 1000000ULL));
     int fd = open(HD_FAILED_MARKER, O_CREAT | O_WRONLY | O_TRUNC, 0644);
-    if (fd >= 0) { (void)write(fd, buf, (size_t)n); close(fd); }
+    bool marked = false;
+    if (fd >= 0) { marked = write(fd, buf, (size_t)n) == n; close(fd); }
     const char* step = w > 1280 ? "720" : "480";
+    if (g_hdRecovery == HD_RECOVERY_NEXTBOOT && marked && hd_retry_wait(fails)) {
+        LOGE("hwdecode: %dx%d failed twice (%s); the car's map for now, trying again in %u s (try %u of %u, CLUSTERMAP_HD_RECOVERY=nextboot)",
+             w, h, why, hd_retry_wait(fails), fails, HD_RETRY_MAX);
+        return;
+    }
     LOGE("hwdecode: %dx%d failed twice (%s); the car's map until reboot (CLUSTERMAP_HD_RECOVERY=%s)",
          w, h, why, g_hdRecovery == HD_RECOVERY_STOCK ? "stock" :
                     g_hdRecovery == HD_RECOVERY_RESTART ? "restart" : "nextboot");
@@ -2186,7 +2206,7 @@ static void* DecoderThreadFunc(void* arg) {
                             LOG("hwdecode: decoding again; the last picture was held %llu ms (keyframe asked %u times) t=%llu.%03llu",
                                 (unsigned long long)heldMs, g_nr.asks, T_ARGS(now_us()));
                     }
-                    if (g_decodedFrameCount == 0) request_display_switch();
+                    if (g_decodedFrameCount == 0) { g_hdStartedUs = now_us(); request_display_switch(); }
                     pthread_mutex_lock(&g_frameMutex);
                     g_decodedFrameCount++;
                     g_lastDecodeDurationUs = now_us() - t_dec_start;
@@ -2551,7 +2571,7 @@ static void load_player_config() {
                 if (v > 0 && v < 1000) g_vcDisplayable = (unsigned)v;
             } else if (strcmp(key, "GAL_VC_LAYOUTS") == 0) {
                 /* Digits and separators only: it ends up in a shell command. */
-                if (strlen(val) < sizeof(g_vcLayouts) && strspn(val, "0123456789,:/") == strlen(val))
+                if (strlen(val) < sizeof(g_vcLayouts) && strspn(val, "0123456789,:/") == strlen(val) && strchr(val, ':'))
                     snprintf(g_vcLayouts, sizeof(g_vcLayouts), "%s", val);
             } else if (strcmp(key, "GAL_VC_RESTORE_DISPLAYABLE_ID") == 0) {
                 int v = atoi(val);
@@ -2948,6 +2968,21 @@ int main(int argc, char* argv[]) {
         g_hwDecoder = false;
     }
     hd_step_consume(g_streamFrameWidth, g_streamFrameHeight);
+    HdFailed hdFailed;
+    if (hdStream && g_hdRecovery == HD_RECOVERY_NEXTBOOT &&
+        hd_failed_read(g_streamFrameWidth, g_streamFrameHeight, &hdFailed) && hd_retry_wait(hdFailed.fails)) {
+        /* Not connected to the stream yet, so the phone isn't asked for
+         * anything and the cockpit keeps the car's map (#354). */
+        uint64_t left = hd_retry_left(&hdFailed, now_us() / 1000000ULL);
+        LOG("hwdecode: %dx%d failed %u time(s) on this boot; trying again in %llu s",
+            g_streamFrameWidth, g_streamFrameHeight, hdFailed.fails, (unsigned long long)left);
+        while (g_running && hd_retry_left(&hdFailed, now_us() / 1000000ULL)) usleep(500000);
+        if (!g_running) {
+            LOG("stream-player terminated cleanly");
+            return 0;
+        }
+        LOG("hwdecode: trying %dx%d again t=%llu.%03llu", g_streamFrameWidth, g_streamFrameHeight, T_ARGS(now_us()));
+    } else
     if (hdStream && hd_failed_this_boot(g_streamFrameWidth, g_streamFrameHeight)) {
         /* No software HD after a hardware failure (#169): leave the car's
          * map, draw nothing, ACK nothing, until gal ends this player. */

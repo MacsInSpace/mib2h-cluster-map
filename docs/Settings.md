@@ -67,7 +67,7 @@ when it needs more.
 
 | Screen | What it has |
 |---|---|
-| `ClusterMap` | Status check, install, save logs, uninstall |
+| `ClusterMap` | Status check, install, save logs, uninstall, restart the unit, hide the phone's map now / show it again |
 | `ClusterMapAndroidAuto` | Android Auto map off/on (`GAL_DUALSCREEN_ENABLE`), light / dark / headlights (`GAL_SECONDARY_UI_THEME`), picture: standard, sharper (`CLUSTERMAP_FULL_FRAME`), 720p, 1080p, hardware decoder (`GAL_PLAYER_DECODER`), keep the phone's map (`GAL_PLAYER_REASSERT`), restart the map now, map insets per cockpit view |
 | `ClusterMapCarPlay` | CarPlay map off/on (`CLUSTERMAP_CARPLAY`), what it shows (`CLUSTERMAP_CARPLAY_VIEW`), where the turn card goes (`CLUSTERMAP_CARPLAY_CARD_POSITION`), keep the map during a route (`CLUSTERMAP_CARPLAY_HIDE_NAV`). These install again from the card, then reboot; the settings page needs no card |
 | `ClusterMapSupport` | Collect files for porting, switch to turn arrows, hardware decoder check, performance figures in the log, **the [settings page](SettingsPage.md) on/off** |
@@ -331,7 +331,11 @@ and it costs processor time. Use one or the other; both take precedence over
 <summary><code>CLUSTERMAP_HD_RECOVERY</code>: when 720p/1080p decoding fails (shipped: <code>nextboot</code>)</summary>
 
 Every mode first retries once. On a second failure: `stock` goes back to the
-car's own map until the next reboot; `nextboot` does that, and the phone's
+car's own map until the next reboot. `nextboot`: if it happens in the map's first two
+minutes, the player tries again by itself after 30 seconds, then after 1, 2 and
+4 minutes, so a map that failed because Waze started offline comes back without
+unplugging (#354). If the fifth attempt fails too, or it happens later in the
+drive, the car's map stays, and the phone's
 next connection (plugging it in again, or the next boot) runs one size
 smaller (1080p > 720p > 800×480), once; after that the chosen size is tried
 again. `restart` restarts Android Auto straight away one size smaller (the
@@ -865,6 +869,24 @@ media title (green menu `ClusterMapWheelKeys`, `ClusterMapTelKey`,
 `ClusterMapMediaText`); on these trains, try the wheel keys' log mode first
 (`CLUSTERMAP_WHEEL_KEYS=log`).
 
+**Audi A3, A4, A5, Q2, Q5, Q7, TT, R8 and Porsche** (27 firmwares): these
+cockpits send the roller another way. With `1` (or `reverse`) the installer
+adds `ClusterMapBapZoom.jar`, which passes everything on to the car's own
+navigation and hands each roller step to CarPlay as well; it replaces nothing
+of the car. Not car-tested yet, so never with `auto`. The way in was found by
+aberbic (A4 B9) and Su, xmjava (Q7 `K0730`), who has driven with it.
+
+</details>
+
+<details>
+<summary><code>CLUSTERMAP_CARPLAY_NAV_VOICE</code>: clearer spoken directions in CarPlay (shipped: off)</summary>
+
+`24` or `48`: the iPhone may send its spoken directions at that many kHz
+instead of the car's 16, so they sound less like a telephone. Music, Siri and
+calls stay as they are, and no file of the car is changed. Tried on one A6
+C7.5 (`K3663`) so far. If they sound wrong, set `0`. By emelin2004;
+[how it works](CarPlay.md#nav-voice).
+
 </details>
 
 <details>
@@ -1054,7 +1076,15 @@ TT 8S has no window 33, so the log stays at
 </details>
 
 <details>
-<summary><code>GAL_VC_LAYOUTS</code>: the map in more than one context (shipped: off)</summary>
+<summary><code>GAL_VC_LAYOUTS</code>: the map in more than one context (shipped: auto)</summary>
+
+`auto` is on for Audi 1440×455 cockpits (A3, A4, A5, Q2, Q5, Q7), which show
+their own map in two layouts. Reversing, the parking sensors or an Audi route
+can bring the cockpit back in the other one, and then the car's map was there
+instead of the phone's (#291, #232). With `auto` the phone's map is in both,
+and the car's own windows come back when it stops. During an Audi route you
+therefore keep the phone's map; hide it to see Audi's. `0` turns it off. On
+every other car `auto` does nothing. Car-tested on one A4 (`K3346`).
 
 For a car whose own map is in more than one context. Entries are separated
 by `/`, each `context:windows to show:windows to put back`. The player, the

@@ -17,7 +17,7 @@ CONTRIBUTING.md, "Rules for every pull request". -->
 - [ ] New `train` lines in `profiles.conf` have no `_1`/`_2` suffix (rule 13)
 - [ ] The jars in `thirdparty/` are untouched, and `.gitignore` doesn't ignore `*.jar` (rule 14)
 - [ ] Nothing every mode needs runs only on the ACK thread; with focus control it isn't started (rule 15)
-- [ ] A refused picture never shows the stock map and then the phone's map again; `tests/nvss_refused_test.c` passes (rule 17)
+- [ ] A refused picture never shows the stock map and then the phone's map again (except the retries in the first two minutes); `tests/nvss_refused_test.c` passes (rule 17)
 - [ ] A new `event=` log line has a row in `docs/log_meanings.tsv` and `docs/Logs.md` is regenerated (rule 18)
 - [ ] A new switch or setting says when it counts (phone connection, at once, reboot, install), as a car log shows (rule 19)
 - [ ] A new switch, setting or menu screen is on `docs/Settings.md` and on the settings page (or in `GREEN_ONLY` with a reason); a page row works from the page, no grey rows; Android Auto and CarPlay are treated alike; `tools/menu_docs_check.py` passes (rule 20)

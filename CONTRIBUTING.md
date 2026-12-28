@@ -88,6 +88,8 @@ update may copy nothing else (guard 14 checks `tools/make_metainfo.py`).
 
 Leave a marker for what you add (`/mnt/app/eso/hmi/lsd/.aacluster_<name>_added`
 and the like) and remove it in `disable_hook.sh` / `greenmenu/GEM/uninstall.sh`.
+An add-on jar goes in both `OWN_FEATURES` (`enable_hook.sh`) and the uninstall's
+list (`disable_hook.sh`); guard 28 checks it.
 The uninstall never removes a file the config still loads, and it must work
 from any half-installed state. Add a scenario to `tests/unit_sim/scenarios.sh`
 if your change adds a new state.
@@ -247,7 +249,9 @@ When the unit's decoder refuses a picture (`GAL_PLAYER_NVSS_SURVIVE`,
 #169), the player keeps the last picture and waits for the next keyframe.
 If it gives up, it switches to the stock map once and that map stays: it
 never shows the stock map for a moment and comes back, which would be
-jarring while driving. The setting stays off by default until car logs show
+jarring while driving. The one exception is a map that failed in its first two
+minutes (Waze started offline, #354): the player tries again after 30 seconds
+and at most four times (`player/hd_retry.h`, guard 30). The setting stays off by default until car logs show
 it working. The decision logic lives in `player/nvss_refused.h`, and
 `tests/nvss_refused_test.c` tests it against the phones' keyframe patterns
 from testers' logs. Change the two together. The same goes for

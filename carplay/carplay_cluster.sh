@@ -29,6 +29,9 @@ YIELD_MAX=600        # passes of the 1 s loop without a touch: about 10 minutes
 YIELD_LEFT=0
 YIELD_SEEN=
 YIELDING=0
+# The owner hid the phone's map (scripts/map_hide.sh): no time limit.
+OFF=/tmp/clustermap.off
+HIDDEN=0
 PLAYER_PID=
 PLAYER_START=0
 # CarPlay's cover art for the cockpit's media page (carplay/cover); optional.
@@ -62,6 +65,18 @@ stop_player() {
     player_running && kill -9 "$PLAYER_PID" 2>/dev/null
     wait "$PLAYER_PID" 2>/dev/null
     PLAYER_PID=
+}
+
+# True while the owner has the phone's map hidden.
+owner_hid() {
+    if [ -f "$OFF" ]; then
+        if [ $HIDDEN -eq 0 ]; then log "hidden by the owner"; fi
+        HIDDEN=1
+        return 0
+    fi
+    if [ $HIDDEN -eq 1 ]; then log "shown again by the owner"; fi
+    HIDDEN=0
+    return 1
 }
 
 # True while the other app has the window. The time left is counted in passes,
@@ -113,9 +128,9 @@ FAILS=0
 RETRY_AT=0
 while kill -0 "$OWNER" 2>/dev/null; do
     CUR=`cat "$STATE" 2>/dev/null`
-    if yield_wanted; then
+    if owner_hid || yield_wanted; then
         # Not a failure of ours: no count, no longer wait afterwards.
-        if [ -n "$PLAYER_PID" ]; then stop_player "yield"; fi
+        if [ -n "$PLAYER_PID" ]; then stop_player "yield or hidden"; fi
         FAILS=0
         RETRY_AT=0
     elif [ "$CUR" = streaming ]; then

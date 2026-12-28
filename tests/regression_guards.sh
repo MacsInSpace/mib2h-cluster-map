@@ -191,7 +191,7 @@ grep -q '^region[0-9]* = "Korea"' tools/make_metainfo.py ||
 #     must start over past a cap; a new one is listed here with how it is
 #     capped, or this fails. (clustermap_apply.log: one installer run, written
 #     anew by each change from the settings page.)
-LOGS_CAPPED="clustermap-carkey.log clustermap-calllog.log clustermap-heater.log clustermap-telkey.log clustermap-mediatext.log clustermap-wheelkeys.log gal_dualscreen.log stream-player.log clustermap-gfxstate.log clustermap-wheelzoom.log clustermap-cover.log aacoverart.log vcviewswitch.log carplay_cluster.log stream-player-carplay.log mib-settings-ui.log mib-settings.log clustermap_apply.log clustermap-softkeys.log clustermap-aainput.log clustermap-aatouch.log clustermap-speedbadge.log"
+LOGS_CAPPED="clustermap-carkey.log clustermap-calllog.log clustermap-heater.log clustermap-telkey.log clustermap-mediatext.log clustermap-wheelkeys.log gal_dualscreen.log stream-player.log clustermap-gfxstate.log clustermap-wheelzoom.log clustermap-cover.log aacoverart.log vcviewswitch.log carplay_cluster.log stream-player-carplay.log mib-settings-ui.log mib-settings.log clustermap_apply.log clustermap-softkeys.log clustermap-aainput.log clustermap-aatouch.log clustermap-speedbadge.log carplay_nav_voice.log"
 for L in `grep -rhoE '/tmp/[A-Za-z0-9_.-]+\.log' src carplay java player scripts greenmenu 2>/dev/null | sed 's|.*/||' | sort -u`; do
     case " $LOGS_CAPPED altscreen111.log VCAndroidAuto.log " in
         *" $L "*) ;;
@@ -202,6 +202,8 @@ grep -q 'GAL_HOOK_LOG_MAX_MB_DEFAULT' src/gal_hook.c || bad "the hook log lost i
 grep -q 'PLAYER_LOG_MAX_BYTES' src/vc_player_mgr.c || bad "the player log lost its cap"
 grep -q 'O_TRUNC : O_APPEND' carplay/carplay_launcher.c || bad "carplay_cluster.log lost its cap"
 grep -q 'st_size > LOG_MAX' carplay/cover/carplay_cover.c || bad "clustermap-cover.log lost its cap"
+grep -q 'O_CREAT | O_TRUNC' carplay/nav_voice.c || bad "carplay_nav_voice.log lost its cap"
+grep -q '^#CLUSTERMAP_CARPLAY_NAV_VOICE=' config/gal_dualscreen.conf || bad "the CarPlay nav voice must ship off (commented out)"
 grep -q -- '-gt 1048576' carplay/carplay_cluster.sh || bad "stream-player-carplay.log lost its cap"
 [ `grep -rl 'capped.length() > 65536L' java/androidadio/src java/a3bootstrap/src | wc -l` -ge 4 ] || bad "aacoverart.log lost its cap in a writer"
 grep -q 'LOG_MAX = ' java/gfxkeep/src/local/clustermap/GfxKeep.java || bad "clustermap-gfxstate.log lost its cap"
@@ -362,6 +364,27 @@ grep -q 'fix_swapped_ints.py" --check "$D/thirdparty/NavActiveIgnore.jar"' build
     bad "build_local.sh packs NavActiveIgnore.jar without the repair (guard 27)"
 grep -q 'NAV_HAVE" = 27179' scripts/enable_hook.sh ||
     bad "the installer no longer replaces the old NavActiveIgnore.jar (guard 27)"
+
+# 28. Every add-on jar the installer can add (OWN_FEATURES) is also in the
+#     uninstall's list, or it would stay loaded after an uninstall.
+for f in `sed -n 's/^OWN_FEATURES="\(.*\)"$/\1/p' scripts/enable_hook.sh`; do
+    grep -q "for EXTRA in .* ${f%%:*}:${f##*:}[ ;]" scripts/disable_hook.sh ||
+        bad "disable_hook.sh does not take out ${f##*:} (guard 28)"
+done
+
+# 29. Audi 1440x455 cockpits show their own map in two layouts, 72 and 74; the
+#     phone's map must be in both, and 74 must get all its windows back, or
+#     Audi's route arrows stay away until a restart (#291, #232).
+grep -q 'VC_VIEWS="72:3:33/74:3:20,102,101,33"' scripts/enable_hook.sh ||
+    bad "GAL_VC_LAYOUTS=auto no longer covers 72 and 74 with their stock windows (guard 29)"
+grep -q '^GAL_VC_LAYOUTS=auto$' config/gal_dualscreen.conf ||
+    bad "config/gal_dualscreen.conf must ship GAL_VC_LAYOUTS=auto (guard 29)"
+# 30. One decoder failure must not cost the map until a restart (#354): the
+#     player waits and tries again, and hook and player agree on how often.
+grep -q 'hd_retry_left(&hdFailed' player/opengl_gpu.cc ||
+    bad "the player no longer tries again after a decoder failure (guard 30)"
+R=`sed -n 's/^#define HD_RETRY_MAX \([0-9]*\)u.*/\1/p' player/hd_retry.h`; L=`sed -n 's/^#define FC_SPAWN_LIMIT *\([0-9]*\)u.*/\1/p' src/focus_ctl.c`
+[ "${R:-9}" -lt "${L:-0}" ] || bad "HD_RETRY_MAX must stay below FC_SPAWN_LIMIT, or the hook stops the tries (guard 30)"
 
 [ $FAIL = 0 ] && echo "regression guards ok"
 exit $FAIL
