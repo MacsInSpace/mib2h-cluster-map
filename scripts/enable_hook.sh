@@ -352,7 +352,10 @@ UNIT_PKG="$PRELOAD_WRITE_DIR/pkg"
 unit_pkg_files()
 {
     ( cd "$CARD_ROOT" && for F in enable_hook.sh lsd_jar.sh turn_by_turn.sh profiles.conf profile_check \
-          libgal_hook.so stream-player lib/* carplay/* thirdparty/* scripts/*; do
+          libgal_hook.so stream-player lib/* carplay/* thirdparty/* scripts/* \
+          GEM/common.sh GEM/status.sh GEM/hw_check.sh GEM/view_*.sh GEM/speed_badge_status.sh \
+          GEM/aa_touch_cursor_status.sh GEM/opt_settings_off.sh hwcheck/* \
+          settings/*/TRAINS settings/*/install.sh settings/*/uninstall.sh; do
         if [ -f "$F" ]; then echo "$F"; fi
     done )
 }
@@ -2759,6 +2762,7 @@ if [ "$ON_UNIT" != 1 ]; then
         if mkdir -p "$UNIT_PKG/lib" "$UNIT_PKG/carplay" "$UNIT_PKG/thirdparty" "$UNIT_PKG/scripts"; then
             UNIT_PKG_OK=1
             for F in `unit_pkg_files`; do
+                case "$F" in */*) mkdir -p "$UNIT_PKG/${F%/*}" 2>/dev/null ;; esac
                 if cp "$CARD_ROOT/$F" "$UNIT_PKG/$F" 2>/dev/null &&
                    [ "`file_size "$UNIT_PKG/$F"`" = "`file_size "$CARD_ROOT/$F"`" ]; then
                     chmod 755 "$UNIT_PKG/$F" 2>/dev/null || true
@@ -2771,7 +2775,7 @@ if [ "$ON_UNIT" != 1 ]; then
         mount -ur "$APP_MOUNT" 2>/dev/null || true
     fi
     if [ "$UNIT_PKG_OK" -eq 1 ]; then
-        echo "Settings page: the unit keeps its own copy of the installer, so every setting works without the card."
+        echo "Settings page: the unit keeps its own copy of the installer, so its settings and checks work without the card."
     else
         echo "WARNING: could not keep a copy of the installer on the unit; some rows of the settings page will say so." >&2
     fi

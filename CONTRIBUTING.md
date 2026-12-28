@@ -293,6 +293,9 @@ with the settings page checks the rest.
 - Every row on the page works from the page: no grey rows, no card. If a line in
   the settings file isn't enough, add the key to `scripts/apply_setting.sh` (the
   row's `writer`) and to step 4c of `tests/unit_sim/scenarios.sh`.
+- A button runs from the unit's own copy (`gal_dualscreen/pkg/GEM/`), never from
+  `card:`, unless it saves files for the owner to take away (save logs, collect
+  for porting). List its script in `unit_pkg_files` in `scripts/enable_hook.sh`.
 - A row that only works on some units says so (`only`, `needs`), and a new
   `needs` word is written by the installer (`CLUSTERMAP_HAS`).
 

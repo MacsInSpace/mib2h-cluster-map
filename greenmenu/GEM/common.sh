@@ -20,7 +20,16 @@ if [ -z "$PKG" ]; then
     echo "ClusterMap folder not found on the SD card or USB stick."
     exit 0
 fi
-mount -uw "$VOLUME" 2>/dev/null
+# The unit's own copy (scripts/enable_hook.sh, UNIT_PKG) runs for the settings page with no card:
+# nothing to make writable, and what a check writes goes to /tmp.
+CHECK_FILE=/tmp/hw_check.txt
+case "$PKG" in
+    /mnt/app/*) ;;
+    *)
+        CHECK_FILE="$PKG/logs/hw_check.txt"
+        mount -uw "$VOLUME" 2>/dev/null
+        ;;
+esac
 
 # The menu screen names each script by its full path, and the card's path is
 # not the same everywhere: /fs/sda0 in slot 1, /fs/sdb0 in slot 2, /fs/usb0_0
@@ -201,8 +210,8 @@ hw_check()
         HWC_CARD=`wc -c < "$PKG/hwcheck/clip_800x480.h264" 2>/dev/null | sed 's/ //g'`
         HWC_TMP=`wc -c < ${HWC}.h264 2>/dev/null | sed 's/ //g'`
         if [ "$HWC_CARD" != "$HWC_WANT" ] || [ "$HWC_TMP" != "$HWC_WANT" ]; then
-            mkdir -p "$PKG/logs" 2>/dev/null
-            echo "test clip damaged: ${HWC_CARD:-0} bytes on the card, ${HWC_TMP:-0} in /tmp, $HWC_WANT expected" > "$PKG/logs/hw_check.txt" 2>/dev/null
+            case "$PKG" in /mnt/app/*) ;; *) mkdir -p "$PKG/logs" 2>/dev/null ;; esac
+            echo "test clip damaged: ${HWC_CARD:-0} bytes on the card, ${HWC_TMP:-0} in /tmp, $HWC_WANT expected" > "$CHECK_FILE" 2>/dev/null
             rm -f ${HWC}_bin ${HWC}.h264 ${HWC}.expect ${HWC}.txt
             echo "Hardware decoder: not checked, the test clip on the card is damaged (${HWC_CARD:-0} of $HWC_WANT bytes). Copy the release zip onto the card again."
             return 2
@@ -214,8 +223,8 @@ hw_check()
     if [ -z "$HWC_VERDICT" ]; then
         HWC_VERDICT="VERDICT: not usable (`sed -n '$p' ${HWC}.txt 2>/dev/null`)"
     fi
-    mkdir -p "$PKG/logs" 2>/dev/null
-    cp ${HWC}.txt "$PKG/logs/hw_check.txt" 2>/dev/null
+    case "$PKG" in /mnt/app/*) ;; *) mkdir -p "$PKG/logs" 2>/dev/null ;; esac
+    cp ${HWC}.txt "$CHECK_FILE" 2>/dev/null
     rm -f ${HWC}_bin ${HWC}.h264 ${HWC}.expect ${HWC}.txt
     echo "Hardware decoder: `echo "$HWC_VERDICT" | sed 's/^VERDICT: //'`"
     case "$HWC_VERDICT" in
