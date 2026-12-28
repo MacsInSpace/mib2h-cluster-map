@@ -47,6 +47,7 @@ case "$KEY=$VAL" in
     # The installer adds their jar when on and takes it out when off.
     CLUSTERMAP_SPEED_BADGE=0|CLUSTERMAP_SPEED_BADGE=1) HOW=install; OWN_JAR=ClusterMapSpeed.jar ;;
     CLUSTERMAP_AA_TOUCH_CURSOR=0|CLUSTERMAP_AA_TOUCH_CURSOR=1) HOW=install; OWN_JAR=ClusterMapAaTouch.jar ;;
+    CLUSTERMAP_CP_TOUCH_CURSOR=0|CLUSTERMAP_CP_TOUCH_CURSOR=1) HOW=install; OWN_JAR=ClusterMapAaTouch.jar ;;
     CLUSTERMAP_AA_INPUT_LOG=0|CLUSTERMAP_AA_INPUT_LOG=1) HOW=install; OWN_JAR=ClusterMapAaTouch.jar ;;
     CLUSTERMAP_SOFTKEY_DPAD=0|CLUSTERMAP_SOFTKEY_DPAD=1) HOW=install; OWN_JAR=ClusterMapSoftkeys.jar ;;
     # reset_aa_size.sh, reset_carplay_size.sh: the saved sizes and distances go,

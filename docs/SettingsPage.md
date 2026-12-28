@@ -4,7 +4,7 @@ Since v1.2.23 the card can add a page to the car's own menu where you change
 the cluster map's settings by touch: no green menu, no editing on a computer.
 It is **off until you switch it on**, and it is still a test: seen working,
 saving included, on a VW Golf (`P4521`) and on an Audi A3 (`P5089`) and A4 B9
-(`K3346`). On every other car below it has only been checked on a computer
+(`K3346`), and opened from the row menu on a VW with `K3342`. On every other car below it has only been checked on a computer
 against that car's firmware.
 
 The page comes from a separate project,
@@ -47,7 +47,7 @@ Choose **Cluster map**, a group, then a setting. Picking a value saves it.
 | Android Auto: size and position | Map size (DPI), and moving the car and the cards down, up, right or left |
 | CarPlay: size and position | Map size, and the same four moves |
 | Speed over the map | On/off, look, red over the limit, size, place, status. Only on the Audis this add-on fits |
-| Touchpad and soft keys | The MMI touchpad as a cursor in Android Auto, its speed, edge taps, drag and look, the soft keys around the knob as arrows. The same Audis |
+| Touchpad and soft keys | The MMI touchpad as a cursor in Android Auto and in CarPlay, its speed, edge taps, drag and look, the soft keys around the knob as arrows. The same Audis |
 | Help | Status check, save logs, collect files for porting, performance figures, settings page off |
 
 Two more groups, **Keys** and **Media and calls** (under **Model specific** >
