@@ -21,6 +21,14 @@ SOURCE=tcp://127.0.0.1:19820
 STATE=/tmp/mibr-carplay111.state
 PIDFILE=/tmp/carplay_cluster.pid
 PLAYER_LOG=/tmp/stream-player-carplay.log
+# Another app (MIBDash) asks for the cockpit window with this file, as with
+# Android Auto (src/fc_yield.h, docs/Development.md#yield-file). Until v1.2.24
+# only the Android Auto side looked at it (#386).
+YIELD=/tmp/clustermap.yield
+YIELD_MAX=600        # passes of the 1 s loop without a touch: about 10 minutes
+YIELD_LEFT=0
+YIELD_SEEN=
+YIELDING=0
 PLAYER_PID=
 PLAYER_START=0
 # CarPlay's cover art for the cockpit's media page (carplay/cover); optional.
@@ -56,6 +64,38 @@ stop_player() {
     PLAYER_PID=
 }
 
+# True while the other app has the window. The time left is counted in passes,
+# not by the clock, which jumps when GPS sets it.
+yield_wanted() {
+    if [ ! -f "$YIELD" ]; then
+        if [ $YIELDING -eq 1 ]; then log "yield file gone: the cockpit window is ours again"; fi
+        YIELDING=0
+        return 1
+    fi
+    if [ $YIELDING -eq 0 ]; then
+        YIELDING=1
+        YIELD_LEFT=$YIELD_MAX
+        YIELD_SEEN=`ls -l "$YIELD" 2>/dev/null`
+        log "yield file there: another app wants the cockpit window"
+        return 0
+    fi
+    YIELD_LEFT=`expr $YIELD_LEFT - 1`
+    if [ `expr $YIELD_LEFT % 30` -eq 0 ]; then
+        YIELD_NOW=`ls -l "$YIELD" 2>/dev/null`
+        if [ "$YIELD_NOW" != "$YIELD_SEEN" ]; then
+            YIELD_SEEN=$YIELD_NOW
+            YIELD_LEFT=$YIELD_MAX
+        fi
+    fi
+    if [ $YIELD_LEFT -le 0 ]; then
+        log "yield file untouched for 10 minutes: removed"
+        rm -f "$YIELD"
+        YIELDING=0
+        return 1
+    fi
+    return 0
+}
+
 cleanup() {
     [ -n "$COVER_PID" ] && kill -TERM "$COVER_PID" 2>/dev/null
     stop_player "supervisor exit"
@@ -73,7 +113,12 @@ FAILS=0
 RETRY_AT=0
 while kill -0 "$OWNER" 2>/dev/null; do
     CUR=`cat "$STATE" 2>/dev/null`
-    if [ "$CUR" = streaming ]; then
+    if yield_wanted; then
+        # Not a failure of ours: no count, no longer wait afterwards.
+        if [ -n "$PLAYER_PID" ]; then stop_player "yield"; fi
+        FAILS=0
+        RETRY_AT=0
+    elif [ "$CUR" = streaming ]; then
         if ! player_running; then
             if [ -n "$PLAYER_PID" ]; then
                 # It ended on its own while CarPlay still streams. Only a

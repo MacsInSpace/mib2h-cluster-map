@@ -65,8 +65,10 @@ is connected, instead of fighting our player for displayable 3 and
 Neither the stop nor the missing player counts towards the five failed spawns
 after which the player is given up for the session, and no backoff is added.
 The file is off unless another app creates it; `/tmp` is RAM, so a reboot
-clears it, and the hook clears it once when `gal` starts. Only the focus
-controller (`GAL_FOCUS_CONTROL`, on by default) reads it. Stale players are
+clears it, and the hook clears it once when `gal` starts. With Android Auto the
+focus controller (`GAL_FOCUS_CONTROL`, on by default) reads it; with CarPlay
+`carplay_cluster.sh` does, from the version after v1.2.24 (#386), with the same
+rules. Stale players are
 killed by their path (`/proc/<pid>/exefile`, the paths we start ours from),
 so another app's `stream-player` in its own folder is left alone; by name
 only where process paths cannot be read.
