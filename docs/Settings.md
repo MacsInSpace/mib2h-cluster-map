@@ -865,6 +865,24 @@ media title (green menu `ClusterMapWheelKeys`, `ClusterMapTelKey`,
 `ClusterMapMediaText`); on these trains, try the wheel keys' log mode first
 (`CLUSTERMAP_WHEEL_KEYS=log`).
 
+**Audi A3, A4, A5, Q2, Q5, Q7, TT, R8 and Porsche** (27 firmwares): these
+cockpits send the roller another way. With `1` (or `reverse`) the installer
+adds `ClusterMapBapZoom.jar`, which passes everything on to the car's own
+navigation and hands each roller step to CarPlay as well; it replaces nothing
+of the car. Not car-tested yet, so never with `auto`. The way in was found by
+aberbic (A4 B9) and Su, xmjava (Q7 `K0730`), who has driven with it.
+
+</details>
+
+<details>
+<summary><code>CLUSTERMAP_CARPLAY_NAV_VOICE</code>: clearer spoken directions in CarPlay (shipped: off)</summary>
+
+`24` or `48`: the iPhone may send its spoken directions at that many kHz
+instead of the car's 16, so they sound less like a telephone. Music, Siri and
+calls stay as they are, and no file of the car is changed. Tried on one A6
+C7.5 (`K3663`) so far. If they sound wrong, set `0`. By emelin2004;
+[how it works](CarPlay.md#nav-voice).
+
 </details>
 
 <details>

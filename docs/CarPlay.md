@@ -411,7 +411,8 @@ one the cockpit shows no cover. Failures are in `/tmp/clustermap-cover.log`.
 A cover the car's own media player still holds (SD card, USB) comes first.
 Test without a car: `bash tests/carplay_cover_test.sh`.
 
-### <a id="nav-voice"></a>Navigation voice rate (Audi A6/A7 C7.5)
+<a id="nav-voice"></a>
+### Navigation voice rate
 
 The stock `libairplay.so` offers the iPhone only 16 kHz mono for the
 navigation prompts (audio type 101), so Apple Maps and Google Maps prompts
@@ -431,9 +432,11 @@ made in dio_manager's memory when CarPlay starts; the file on the unit is
 never written. It checks four words of the function first (the two it writes
 and two around them, `tests/nav_voice_test.c`). Any other build, or a setting
 other than 24 / 48, leaves the function stock, and
-`/tmp/carplay_nav_voice.log` says why. Made for `MHI2_ER_AU57x_K3663`
-(`libairplay.so` 694088 bytes, SHA-256 `6b965628…`); the function's words were
-not checked on other trains.
+`/tmp/carplay_nav_voice.log` says why. By emelin2004, made for
+`MHI2_ER_AU57x_K3663`. The four words are the same, at the same places, in the
+`libairplay.so` of all 62 firmwares checked since (Audi, VW, Skoda, SEAT,
+Porsche), so it is offered on every car with CarPlay. Whether another car's
+sound system takes the higher rate is not known yet: it stays off.
 
 Found through luka-dev/mib2q-carplay-rgi issue #75 (the 16 kHz offer). The
 same two words written into the file (the CPVOICE24 SD package) have run on an

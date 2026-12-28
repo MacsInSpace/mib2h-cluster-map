@@ -1250,8 +1250,9 @@ if [ -n "$CP_ZOOM" ]; then
     if [ "$CP_ZOOM" -lt 50 ] || [ "$CP_ZOOM" -gt 200 ]; then CP_ZOOM=; fi
 fi
 # CLUSTERMAP_CARPLAY_NAV_VOICE=24|48: CarPlay navigation prompts at that
-# rate instead of 16 kHz (carplay/nav_voice.c, Audi K3663 libairplay.so only;
-# any other build is left stock by the library itself). Unset: not sent.
+# rate instead of 16 kHz (carplay/nav_voice.c). The function it changes is the
+# same in every firmware checked (62); a libairplay.so where it is not is
+# left stock by the library itself. Unset: not sent.
 CP_NAV_VOICE=`sed -n 's/^CLUSTERMAP_CARPLAY_NAV_VOICE=\([0-9]*\)[ 	]*$/\1/p' \
     "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null | tail -1`
 case "$CP_NAV_VOICE" in

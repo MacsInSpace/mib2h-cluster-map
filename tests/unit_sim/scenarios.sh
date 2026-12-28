@@ -297,6 +297,23 @@ if [ -f $AW ]; then
                 if [ -f /mnt/app/eso/lib/gal_dualscreen/speed_badge_direct.mark ] || oj $oj_; then res apply.own_${o%%:*}_nothing FAIL "left behind"; else res apply.own_${o%%:*}_nothing PASS -; fi ;;
         esac
     done
+    # the roller on Audi and Porsche BAP cockpits, and the clearer spoken directions
+    if [ "`pv CLUSTERMAP_CARPLAY`" != 0 ] && grep -q libcarplay_cluster /mnt/system/etc/eso/production/smartphone_integrator.json 2>/dev/null; then
+        SI=/mnt/system/etc/eso/production/smartphone_integrator.json
+        BZ=`sed -n 's/^BAPZOOM_LSD_SIZES="\(.*\)"$/\1/p' $PKG/enable_hook.sh $PKG/scripts/enable_hook.sh 2>/dev/null | head -1`
+        case " $BZ " in *" `wc -c < /ifs/lsd.jxe | sed 's/ //g'` "*)
+            aw bapzoom_1 CLUSTERMAP_CARPLAY_WHEEL_ZOOM 1
+            if oj ClusterMapBapZoom.jar && oj ClusterMapStart.jar; then res apply.bapzoom_in PASS -; else res apply.bapzoom_in FAIL "not loaded"; fi
+            aw bapzoom_rev CLUSTERMAP_CARPLAY_WHEEL_ZOOM reverse
+            if oj ClusterMapBapZoom.jar && [ -f /mnt/app/eso/lib/gal_dualscreen/wheel_zoom_reverse ]; then res apply.bapzoom_reverse PASS -; else res apply.bapzoom_reverse FAIL -; fi
+            aw bapzoom_auto CLUSTERMAP_CARPLAY_WHEEL_ZOOM auto
+            if [ -f $OJ/jars/ClusterMapBapZoom.jar ] || [ -f $OJ/jars_off/ClusterMapBapZoom.jar ] || [ -f $OJ/jars/ClusterMapStart.jar ] || [ -f /mnt/app/eso/lib/gal_dualscreen/wheel_zoom_reverse ]; then res apply.bapzoom_out FAIL "left behind"; else res apply.bapzoom_out PASS -; fi ;;
+        esac
+        aw navvoice_48 CLUSTERMAP_CARPLAY_NAV_VOICE 48
+        if grep -q CLUSTERMAP_NAV_VOICE=48 $SI; then res apply.navvoice_in PASS -; else res apply.navvoice_in FAIL "`tail -1 /tmp/clustermap_apply.log 2>/dev/null`"; fi
+        aw navvoice_0 CLUSTERMAP_CARPLAY_NAV_VOICE 0
+        if grep -q CLUSTERMAP_NAV_VOICE $SI; then res apply.navvoice_out FAIL "left behind"; else res apply.navvoice_out PASS -; fi
+    fi
     # the two reset buttons: back to exactly what the install worked out
     sh $MS/mset.sh set mib-cluster-map GAL_SECONDARY_DPI 201 > /tmp/gem_apply_dpi.out 2>&1
     sizes() { grep -E '^(GAL_SECONDARY_DPI|GAL_SECONDARY_INSETS|CLUSTERMAP_AA_[A-Z]*|CLUSTERMAP_CARPLAY_(SCALE|FRAME|FRAME_SCALE|INSETS|INSETS_PX|TOP|BOTTOM|LEFT|RIGHT))=' $1 | $T/sort; }

@@ -54,6 +54,10 @@ if grep -q 'libcarplay_cluster.so' "$CONFIG" 2>/dev/null; then
         if [ -r /tmp/carplay_nav_voice.log ]; then echo "  CarPlay nav voice ($NV kHz): `sed -n '$p' /tmp/carplay_nav_voice.log`"
         else echo "  CarPlay nav voice: $NV kHz asked for, not applied yet (CarPlay not started since boot?)"; fi
     fi
+    if sh "$PKG/lsd_jar.sh" loaded ClusterMapBapZoom.jar; then
+        if [ -f /mnt/app/eso/lib/gal_dualscreen/wheel_zoom_reverse ]; then echo "  steering-wheel zoom: loaded, reversed"; else echo "  steering-wheel zoom: loaded"; fi
+        if [ -r /tmp/clustermap-wheelzoom.log ]; then tail -2 /tmp/clustermap-wheelzoom.log | sed 's/^/    /'; fi
+    fi
     if sh "$PKG/lsd_jar.sh" loaded ClusterMapWheelZoom.jar; then
         if [ -f /mnt/app/eso/lib/gal_dualscreen/wheel_zoom_reverse ]; then echo "  steering-wheel zoom: loaded, reversed"; else echo "  steering-wheel zoom: loaded"; fi
         if [ -r /tmp/clustermap-wheelzoom.log ]; then tail -2 /tmp/clustermap-wheelzoom.log | sed 's/^/    /'; fi
