@@ -5,7 +5,9 @@
  * CLUSTERMAP_CARPLAY_PICTURE_ZOOM=1 (off by default). It is a crop, as when
  * zooming into a photo: no new detail, what is near the edges goes, and it
  * never goes wider than the phone's picture. CLUSTERMAP_CARPLAY_FRAME_SCALE
- * gives it more pixels to enlarge.
+ * gives it more pixels to enlarge, and a wider picture to zoom out to:
+ * CLUSTERMAP_CARPLAY_PICTURE_ZOOM_START=<0-8> is the level it starts at, so
+ * the roller can go out from there.
  *
  * The roller's steps come from the CarPlay hook (libaltscreen111_gen2.c,
  * gen2_process_wheel_zoom): while ZOOM_MARKER exists it hands each "MZ01"
@@ -17,6 +19,11 @@
  *
  * CLUSTERMAP_CARPLAY_PICTURE_ZOOM_CENTER=<x>,<y>: the point that stays put,
  * in percent of the picture from its top left; set it on the car's arrow.
+ *
+ * CLUSTERMAP_CARPLAY_PICTURE_ZOOM_KEEP=<x>,<y>,<w>,<h>[/<x>,<y>,<w>,<h>...]:
+ * parts of the picture (percent) drawn over the zoomed map as they are, for
+ * the app's turn and arrival cards. The phone sends one flat picture, so
+ * with no card there that part of the map is shown not zoomed.
  */
 #define ZOOM_MARKER "/tmp/clustermap-picture-zoom"
 #ifndef ZOOM_PORT
@@ -26,8 +33,30 @@
 
 static bool g_zoomOn = false;             /* CLUSTERMAP_CARPLAY_PICTURE_ZOOM */
 static int g_zoomX = 50, g_zoomY = 60;    /* _CENTER, percent */
+static int g_zoomStart = 0;               /* _START, the level at the first picture */
+#define ZOOM_KEEP_MAX 4
+static int g_zoomKeep[ZOOM_KEEP_MAX][4];  /* _KEEP: x, y, width, height, percent */
+static int g_zoomKeeps = 0;
 static int g_zoomLevel = 0;               /* 0 = the whole picture */
 static int g_zoomSock = -1;
+
+/* All areas or none: a line with a bad one is ignored. */
+static void zoom_keep_conf(const char* val) {
+    int keep[ZOOM_KEEP_MAX][4], n = 0, used = 0;
+    for (;;) {
+        if (n == ZOOM_KEEP_MAX) return;
+        int* k = keep[n];
+        if (sscanf(val, "%3d,%3d,%3d,%3d%n", &k[0], &k[1], &k[2], &k[3], &used) != 4 ||
+            k[0] < 0 || k[1] < 0 || k[2] < 1 || k[3] < 1 || k[0] + k[2] > 100 || k[1] + k[3] > 100)
+            return;
+        ++n;
+        val += used;
+        if (*val == '\0') break;
+        if (*val++ != '/') return;
+    }
+    memcpy(g_zoomKeep, keep, sizeof keep[0] * n);
+    g_zoomKeeps = n;
+}
 
 static bool zoom_conf_key(const char* key, const char* val) {
     if (strcmp(key, "CLUSTERMAP_CARPLAY_PICTURE_ZOOM") == 0) {
@@ -38,6 +67,11 @@ static bool zoom_conf_key(const char* key, const char* val) {
             g_zoomX = x;
             g_zoomY = y;
         }
+    } else if (strcmp(key, "CLUSTERMAP_CARPLAY_PICTURE_ZOOM_START") == 0) {
+        int l;
+        if (sscanf(val, "%d", &l) == 1 && l >= 0 && l <= ZOOM_MAX_LEVEL) g_zoomStart = l;
+    } else if (strcmp(key, "CLUSTERMAP_CARPLAY_PICTURE_ZOOM_KEEP") == 0) {
+        zoom_keep_conf(val);
     } else {
         return false;
     }
@@ -67,7 +101,9 @@ static void zoom_start() {
         if (m >= 0) {
             close(m);
             g_zoomSock = s;
-            LOG("picture zoom: on, the roller enlarges the picture around %d,%d %%", g_zoomX, g_zoomY);
+            g_zoomLevel = g_zoomStart;
+            LOG("picture zoom: on, the roller enlarges the picture around %d,%d %%, from level %d of %d, %d areas kept",
+                g_zoomX, g_zoomY, g_zoomLevel, ZOOM_MAX_LEVEL, g_zoomKeeps);
             return;
         }
     }
@@ -108,5 +144,23 @@ static void zoom_coords(const float in[8], float out[8]) {
     for (int i = 0; i < 8; i += 2) {
         out[i] = cx + (in[i] - cx) * scale;
         out[i + 1] = cy + (in[i + 1] - cy) * scale;
+    }
+}
+
+/* The kept areas to draw over the zoomed picture. */
+static int zoom_keeps() { return g_zoomLevel > 0 ? g_zoomKeeps : 0; }
+
+/* Area i: its corners in the window (v, x y z) and in the texture (t), from
+ * the whole picture's. */
+static void zoom_keep_coords(int i, const float vin[12], const float tin[8], float v[12], float t[8]) {
+    const int* k = g_zoomKeep[i];
+    for (int c = 0; c < 4; ++c) {
+        float x = (float)(k[0] + (c == 1 || c == 2 ? k[2] : 0)) / 100.0f;
+        float y = (float)(k[1] + (c >= 2 ? k[3] : 0)) / 100.0f;
+        v[c * 3] = vin[0] + (vin[6] - vin[0]) * x;
+        v[c * 3 + 1] = vin[1] + (vin[7] - vin[1]) * y;
+        v[c * 3 + 2] = 0.0f;
+        t[c * 2] = tin[0] + (tin[4] - tin[0]) * x;
+        t[c * 2 + 1] = tin[1] + (tin[5] - tin[1]) * y;
     }
 }

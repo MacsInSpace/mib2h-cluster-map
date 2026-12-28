@@ -895,16 +895,32 @@ C7.5 (`K3663`) so far. If they sound wrong, set `0`. By emelin2004;
 Waze ignores the zoom command CarPlay sends it. With `1`, and the
 steering-wheel zoom above installed, the roller enlarges the picture on the
 cockpit instead, in 8 steps up to about twice the size. It is like zooming
-into a photo: no new detail, what is near the edges (the turn card too) moves
-out of view, and it never shows more than the normal picture. While it is on,
+into a photo: no new detail, what is near the edges (the turn card too, but
+see `_KEEP`) moves out of view, and it never shows more than the iPhone's
+picture (to zoom out, see `_START`). While it is on,
 Apple Maps and Google Maps are zoomed this way too.
 `CLUSTERMAP_CARPLAY_FRAME_SCALE=130` keeps it sharper. Not with Audi's
 hardware decoder drawing straight to the cockpit: there the roller asks the
-iPhone as before. Not car-tested yet.
+iPhone as before. Car-tested on a Skoda `P4526` by iNviNho (#385); `_START` and
+`_KEEP` are not car-tested yet.
 
 `CLUSTERMAP_CARPLAY_PICTURE_ZOOM_CENTER` (shipped: `50,60`) is the point that
 stays put, in percent of the picture from its left and top edges. Set it on
 the car's arrow.
+
+`CLUSTERMAP_CARPLAY_PICTURE_ZOOM_START` (shipped: `0`, up to `8`) is the level
+it starts at, so that the roller can zoom out too. The iPhone has to send a
+wider picture for that, with `CLUSTERMAP_CARPLAY_FRAME_SCALE` (install again):
+`3` with `130`, or `5` with `160`, start about where the map is without both,
+and the roller goes out to all of the wider picture. A larger picture costs
+decoding time; if the map stutters, use the smaller pair.
+
+`CLUSTERMAP_CARPLAY_PICTURE_ZOOM_KEEP` (shipped: none) lists up to 4 areas that
+are not zoomed, for the turn and arrival cards: `left,top,width,height` in
+percent of the whole picture, with a `/` between two, for example
+`20,0,60,20/20,80,60,15`. Measure them zoomed all the way out. The iPhone
+sends one flat picture, so with no card there that part of the map is shown
+not zoomed.
 
 `/tmp/stream-player-carplay.log` says `picture zoom: on`, then each level.
 

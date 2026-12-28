@@ -3328,6 +3328,14 @@ int main(int argc, char* argv[]) {
 
                 glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
 
+                for (int i = 0; i < zoom_keeps(); ++i) {
+                    GLfloat keptVertices[12], keptTexCoords[8];
+                    zoom_keep_coords(i, fittedVertices, croppedTexCoords, keptVertices, keptTexCoords);
+                    glVertexAttribPointer(g_posAttr, 3, GL_FLOAT, GL_FALSE, 0, keptVertices);
+                    glVertexAttribPointer(g_texAttr, 2, GL_FLOAT, GL_FALSE, 0, keptTexCoords);
+                    glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+                }
+
                 glDisableVertexAttribArray(g_posAttr);
                 glDisableVertexAttribArray(g_texAttr);
             } else {

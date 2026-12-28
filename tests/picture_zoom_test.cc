@@ -100,8 +100,40 @@ int main() {
     roll(2);
     check("and don't block the next step", zoom_poll() && g_zoomLevel == ZOOM_MAX_LEVEL - 2);
 
+    /* the turn card's and the arrival card's place, drawn as they are */
+    const float window[12] = {-1, 0.5f, 0, 1, 0.5f, 0, 1, -0.5f, 0, -1, -0.5f, 0};
+    const char* bad[] = {"", "x", "10,10,20", "90,0,20,10", "0,0,0,10", "0,0,10,10/", "0,0,10,10;0,0,10,10",
+                         "0,0,9,9/0,0,9,9/0,0,9,9/0,0,9,9/0,0,9,9"};
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i) zoom_conf_key("CLUSTERMAP_CARPLAY_PICTURE_ZOOM_KEEP", bad[i]);
+    check("kept areas: none as shipped, bad lines ignored", zoom_keeps() == 0);
+    zoom_conf_key("CLUSTERMAP_CARPLAY_PICTURE_ZOOM_KEEP", "25,0,50,20/0,50,100,50");
+    check("two kept areas", zoom_keeps() == 2);
+    float v[12];
+    zoom_keep_coords(0, window, whole, v, t);
+    const float v0[12] = {-0.5f, 0.5f, 0, 0.5f, 0.5f, 0, 0.5f, 0.3f, 0, -0.5f, 0.3f, 0};
+    const float t0[8] = {0.25f, 0, 0.75f, 0, 0.75f, 0.2f, 0.25f, 0.2f};
+    bool same = true;
+    for (int i = 0; i < 12; ++i) same = same && fabsf(v[i] - v0[i]) < 1e-5f;
+    for (int i = 0; i < 8; ++i) same = same && fabsf(t[i] - t0[i]) < 1e-5f;
+    check("a kept area: same place, same size", same);
+    zoom_keep_coords(1, window, margins, v, t);
+    check("with margins too", fabsf(t[0] - 0.1f) < 1e-5f && fabsf(t[1] - 0.5f) < 1e-5f &&
+                              fabsf(t[4] - 0.9f) < 1e-5f && fabsf(t[5] - 0.8f) < 1e-5f);
+    roll(32);
+    check("not drawn over the whole picture", zoom_poll() && zoom_keeps() == 0);
+
     zoom_stop();
     check("stopped: port closed, marker gone", g_zoomSock < 0 && !marker());
+
+    zoom_conf_key("CLUSTERMAP_CARPLAY_PICTURE_ZOOM_START", "5");
+    zoom_conf_key("CLUSTERMAP_CARPLAY_PICTURE_ZOOM_START", "9");
+    zoom_conf_key("CLUSTERMAP_CARPLAY_PICTURE_ZOOM_START", "-1");
+    check("start level waits for the first picture", g_zoomLevel == 0);
+    zoom_start();
+    check("starts at the set level, bad values ignored", g_zoomLevel == 5);
+    roll(5);
+    check("and goes out from there", zoom_poll() && g_zoomLevel == 0);
+    zoom_stop();
 
     printf(fails ? "PICTURE_ZOOM_FAILED %d\n" : "PICTURE_ZOOM_OK\n", fails);
     return fails != 0;
