@@ -355,5 +355,13 @@ for j in thirdparty/mib2-android-auto-vc/VCAndroidAuto*.jar; do
         bad "$j has no CarPlayCover class: the installer would switch the covers on for nothing (guard 26)"
 done
 
+# 27. The toolbox's NavActiveIgnore.jar has its event numbers byte-reversed, so
+#     Android Auto's exit button left a black centre screen (#383). The build
+#     repairs it, and the installer replaces the old one.
+grep -q 'fix_swapped_ints.py" --check "$D/thirdparty/NavActiveIgnore.jar"' build_local.sh ||
+    bad "build_local.sh packs NavActiveIgnore.jar without the repair (guard 27)"
+grep -q 'NAV_HAVE" = 27179' scripts/enable_hook.sh ||
+    bad "the installer no longer replaces the old NavActiveIgnore.jar (guard 27)"
+
 [ $FAIL = 0 ] && echo "regression guards ok"
 exit $FAIL

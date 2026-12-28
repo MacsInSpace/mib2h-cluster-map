@@ -1,6 +1,9 @@
 # NavActiveIgnore.jar
 
-Unmodified file from the
+**The package has a repaired copy**, made at build time by
+`tools/fix_swapped_ints.py`: 14 event numbers in three of its classes are
+byte-reversed in this file, which broke Android Auto's exit button (#383).
+The file here is the unmodified one from the
 [MQB Coding MIB2 Toolbox](https://github.com/jilleb/mib2-toolbox)
 (`Modifications/Lsd/NavActiveIgnore.jar`), MIT licensed (see `LICENSE` beside
 this file). The patch was contributed to the toolbox by andrewleech.

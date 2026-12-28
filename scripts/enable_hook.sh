@@ -1767,6 +1767,29 @@ else
         echo "Java check: NavActiveIgnore is loaded (it was already on the unit, or added above)."
         # A6/A7: the VW build there patches classes this interface lacks.
         case "$TRAIN" in
+            *_VWG11_*|*_SKG11_*|*_SEG11_P3302*) ;;   # another interface: left alone
+            *_VW*|*_SKG*|*_SEG*)
+                # The toolbox's build (27179 bytes; ours too until v1.2.24) has
+                # its event numbers byte-reversed: Android Auto's exit button
+                # left a black centre screen (#383). The card has it repaired.
+                # lsd_jar.sh keeps the old file beside it; the uninstall puts
+                # an owner's own back.
+                if [ "$NAV_HAVE" = 27179 ] && [ -n "$NAV_WANT" ] && [ "$NAV_WANT" != 27179 ] &&
+                   [ "$KEEP_NAVIGNORE" -eq 0 ]; then
+                    if sh "$CARD_ROOT/lsd_jar.sh" add NavActiveIgnore.jar "$NAVIGNORE_SRC"; then
+                        echo "Java check: NavActiveIgnore.jar replaced by the repaired build (exit button, #383)."
+                        # Ours from an earlier version: not an owner's copy to
+                        # put back at the uninstall.
+                        if [ -f "$NAVIGNORE_MARKER" ] || [ -f "$NAVIGNORE_JAR_MARKER" ]; then
+                            if mount -uw /mnt/app 2>/dev/null; then
+                                rm -f /mnt/app/eso/hmi/lsd/jars/NavActiveIgnore.jar.before_update
+                                mount -ur /mnt/app 2>/dev/null || true
+                            fi
+                        fi
+                    else
+                        echo "WARNING: could not replace NavActiveIgnore.jar; the old one stays." >&2
+                    fi
+                fi ;;
             *_AU*)
                 if [ -n "$NAV_WANT" ] && [ "$NAV_HAVE" != "$NAV_WANT" ]; then
                     # The toolbox's VW build patches de.vw.* classes an Audi

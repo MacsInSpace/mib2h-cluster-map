@@ -526,6 +526,10 @@ if [ -d /prev/ClusterMap ]; then
     snap /tmp/snapu1
     if grep -q CLUSTERMAP_INSTALL_OK /tmp/prev.result; then
         if grep -q '^GAL_SECONDARY_UI_THEME=2' $IC; then res upgrade.keeps_setting PASS -; else res upgrade.keeps_setting FAIL "the owner's GAL_SECONDARY_UI_THEME=2 is gone"; fi
+        # The toolbox's NavActiveIgnore.jar has reversed event numbers (#383).
+        if [ "`wc -c < /mnt/app/eso/hmi/lsd/jars/NavActiveIgnore.jar 2>/dev/null`" = 27179 ]; then
+            res upgrade.navignore FAIL "the old NavActiveIgnore.jar is still there"
+        else res upgrade.navignore PASS -; fi
     fi
     : > "$PKG/UNINSTALL.txt"; run_update upgrade_un; rm -f "$PKG/UNINSTALL.txt"
     expect upgrade_un CLUSTERMAP_UNINSTALL_OK

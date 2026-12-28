@@ -316,6 +316,12 @@ on that line. Add `navignore` (and `hidenav` if needed) with it, or the map
 goes at a route on a new install, as on `P3634` (v1.2.24) and `P0901` (from
 v1.2.18).
 
+### 24. Check the numbers in a converted class (guard 27)
+
+Old `lsd.jxe` converters write every int constant byte-reversed, and the class
+still loads. Run `python3 tools/fix_swapped_ints.py --check YOUR.jar` on any
+jar with factory classes in it (#383).
+
 ## Port your own car
 
 A port is a set of numbers, a "profile", that tells the hook where things
