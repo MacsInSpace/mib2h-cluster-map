@@ -488,11 +488,13 @@ run_update cover; expect cover CLUSTERMAP_INSTALL_OK
 # (a unit with its owner's own older jar loaded keeps that one).
 CVJ=/mnt/app/eso/hmi/lsd; CVLOADED=; CVDISK=
 for j in VCAndroidAuto.jar VCAndroidAutoMusic.jar VCAndroidAutoTurns.jar; do
-    grep -q CarPlayCover $CVJ/jars/$j 2>/dev/null || continue
+    # The card's own build, as the installer tells it (#371); a real one from
+    # an earlier scenario is another build than these stand-ins.
+    $T/cmp -s $PKG/thirdparty/$j $CVJ/jars/$j 2>/dev/null || continue
     CVDISK="$CVDISK $j"
     if grep -v '^[ 	]*#' $CVJ/lsd.sh | grep -q "lsd/jars/$j"; then CVLOADED="$CVLOADED $j"; fi
 done
-echo "cover: jars with CarPlayCover on the unit:${CVDISK:- none}; loaded:${CVLOADED:- none}"
+echo "cover: the card's jars on the unit:${CVDISK:- none}; loaded:${CVLOADED:- none}"
 if [ -n "$CPWH" ] && [ -n "$CVLOADED" ]; then
     expect cover "CarPlay cover art: on"
     if [ -x $COVER_BIN ] && $T/cmp -s $PKG/carplay/carplay_cover $COVER_BIN; then res cover.installed PASS -
@@ -516,6 +518,15 @@ newcard() {   # $1 = /prev or /card
 }
 shipped() { grep -v -e 'gal_dualscreen[a-z_.]*\.conf' -e '\.original' -e '\.before_' -e '/pkg/' "$1" > "$2"; }
 if [ -d /prev/ClusterMap ]; then
+    # The owner's own toolbox NavActiveIgnore.jar, where the unit files have a
+    # placeholder for it: replaced by the update, given back by the uninstall.
+    NAVJ=/mnt/app/eso/hmi/lsd/jars/NavActiveIgnore.jar
+    if [ -f $NAVJ ]; then
+        case "`cat /net/rcc/dev/shmem/version.txt`" in
+            *_AU*|*_POG*|*_VWG11_*) ;;
+            *) cp /prev/ClusterMap/thirdparty/NavActiveIgnore.jar $NAVJ; echo "upgrade: the owner's own NavActiveIgnore.jar" ;;
+        esac
+    fi
     snap /tmp/snapu0
     newcard /prev; setconf GAL_SECONDARY_UI_THEME 2
     run_update prev
@@ -528,7 +539,10 @@ if [ -d /prev/ClusterMap ]; then
         if grep -q '^GAL_SECONDARY_UI_THEME=2' $IC; then res upgrade.keeps_setting PASS -; else res upgrade.keeps_setting FAIL "the owner's GAL_SECONDARY_UI_THEME=2 is gone"; fi
         # The toolbox's NavActiveIgnore.jar has reversed event numbers (#383).
         if [ "`wc -c < /mnt/app/eso/hmi/lsd/jars/NavActiveIgnore.jar 2>/dev/null`" = 27179 ]; then
-            res upgrade.navignore FAIL "the old NavActiveIgnore.jar is still there"
+            case "`cat /net/rcc/dev/shmem/version.txt`" in
+                *_VWG11_*) res upgrade.navignore PASS "left alone on this interface" ;;
+                *) res upgrade.navignore FAIL "the old NavActiveIgnore.jar is still there" ;;
+            esac
         else res upgrade.navignore PASS -; fi
     fi
     : > "$PKG/UNINSTALL.txt"; run_update upgrade_un; rm -f "$PKG/UNINSTALL.txt"
