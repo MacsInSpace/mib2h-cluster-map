@@ -136,7 +136,7 @@ body:
     attributes:
       label: 'ClusterMap version'
       description: 'The number, not "latest".'
-      placeholder: 'v1.2.24'
+      placeholder: 'v1.2.25'
     validations:
       required: true
   - type: dropdown
