@@ -300,6 +300,60 @@ cover art, and either or both can be selected in the settings.
 </details>
 
 <details>
+<summary><a id="a3-visible-everywhere"></a>Audi A3 8V: the turn card and arrival time visible in every cockpit view (starting points, not car-tested here)</summary>
+
+The A3's Virtual Cockpit shows the whole map only in the Large view; Classic
+and Sport show only its middle, between the dials, and in the Large view the
+small gauges cover both edges (x below about 328 and above about 1112 of the
+1440 pixels) and a bar of about 55-60 pixels runs along the bottom (altitude,
+street, compass). With the A3's shipped 1080p insets (`50,100,75,75`)
+Google Maps may put its turn card at the left edge, where Classic and Sport
+cut it off. Two ways round it, measured on A3 8V cars by Congo
+([Audi_WiFi_SmartPhone_AltScreen](https://github.com/congobg/Audi_WiFi_SmartPhone_AltScreen),
+`docs/cluster_cfg.md`, 18-19.12.2026); they were not tried with this
+package, so tell us how they look:
+
+- **One set for every view, no View sync needed** (Android Auto, 1080p
+  stream): a safe box in the middle, 350 wide, clear of the bottom bar.
+  Google Maps then centres its card, the car's arrow and the arrival time
+  between the dials in all three views:
+
+  ```
+  GAL_SECONDARY_INSETS=85,75,545,545
+  ```
+
+- **Per view**, with `CLUSTERMAP_VC_VIEW_SYNC=1` (above): the Large view gets
+  the width between the gauges, Classic and Sport keep the middle:
+
+  ```
+  GAL_SECONDARY_INSETS=85,75,545,545
+  GAL_SECONDARY_LARGE_INSETS=85,75,328,332
+  GAL_SECONDARY_SPORT_INSETS=72,57,88,965
+  ```
+
+  (the Sport line is davidktn99's, #329.)
+
+- **CarPlay** (one safe area, no view switching yet): the Large view's area
+  with the arrival line 30 px above the bottom bar, car-tested on an A3 by
+  Congo, or the middle one for Classic and Sport:
+
+  ```
+  CLUSTERMAP_CARPLAY_INSETS_PX=90,75,328,332     # Large view
+  #CLUSTERMAP_CARPLAY_INSETS_PX=90,45,510,510    # Classic / Sport
+  CLUSTERMAP_CARPLAY_CARD_POSITION=top
+  ```
+
+  `top` keeps the car centred: with a side card the iPhone keeps a column
+  free and the car sits off the middle in the Large view.
+
+Install again, then reconnect the phone. If the arrival time is cut off,
+raise the second number; if Google Maps leaves out its card, the box is too
+narrow and low for it (under about 500 wide and 290 high it may drop the
+card): make it taller first.
+
+</details>
+
+<details>
 <summary><code>CLUSTERMAP_FULL_FRAME</code>: Sharper map (shipped: <code>auto</code>)</summary>
 
 On a wide window the phone normally leaves margins, and only part of the
@@ -889,6 +943,44 @@ adds `ClusterMapBapZoom.jar`, which passes everything on to the car's own
 navigation and hands each roller step to CarPlay as well; it replaces nothing
 of the car. Not car-tested yet, so never with `auto`. The way in was found by
 aberbic (A4 B9) and Su, xmjava (Q7 `K0730`), who has driven with it.
+
+</details>
+
+<details>
+<summary><a id="aa-wheel-zoom"></a><code>CLUSTERMAP_AA_WHEEL_ZOOM</code>: the steering-wheel roller zooms the Android Auto map (shipped: off)</summary>
+
+`1` (or `reverse` for the other direction): each roller step enlarges or
+shrinks the Android Auto picture on the cockpit. Android Auto has no zoom
+for the map it draws for the cockpit ([why](Development.md#zoom)), so the
+player does it on the picture: it shows a smaller part of the frame over the
+whole window, around a fixed point, on the unit's decoder layer (hardware
+decode) or in its own drawing (software decode). The phone draws as before
+and is asked for nothing.
+
+- **Cars:** the Audi BAP cockpits (A3 8V, A4 B9, A5, Q2, Q5, Q7, TT, R8 and
+  Porsche, the builds in `CLUSTERMAP_CARPLAY_WHEEL_ZOOM` above), with or
+  without the CarPlay map: the installer adds `ClusterMapBapZoom.jar`, which
+  replaces nothing of the car. On the A6/A7 C7.5 it works while the CarPlay
+  wheel-zoom jar is installed. The car's own (hidden) map gets each step too,
+  as without this.
+- **Steps:** `GAL_PLAYER_ZOOM_STEP` percent per step (default 10, 5-50), up
+  to `GAL_PLAYER_ZOOM_MAX` percent (default 200, 110-300). Turning back to the
+  start shows the whole picture again. The level stays until the next reboot,
+  also when the phone reconnects; `rm /tmp/clustermap-aa.zoom` resets it.
+- **Where:** `GAL_PLAYER_ZOOM_CENTRE=x,y` in thousandths of the shown picture
+  (default `500,500`, the middle, where Android Auto keeps the car's arrow
+  inside its safe area). Raise y if the arrow sits lower on your cockpit.
+- **Sharpness:** the picture loses detail as it grows. With the 720p or
+  1080p cockpit stream (`CLUSTERMAP_720P`, `CLUSTERMAP_1080P`) 150 % still
+  looks sharp; at 800x480 keep to small steps.
+- **Not while hidden:** with the map hidden (green menu, settings page) the
+  roller is left to the car's map.
+- **Checking:** `/tmp/clustermap-wheelzoom.log` has a line per level
+  (`to Android Auto: zoom level 3`), the player's log `aa zoom: 130%, ...`.
+  If the decoder refuses the smaller part, the log says `aa zoom: the decoder
+  refused the crop` and the picture stays whole for that connection.
+
+Not car-tested yet: please tell us how it goes, with Save logs.
 
 </details>
 
