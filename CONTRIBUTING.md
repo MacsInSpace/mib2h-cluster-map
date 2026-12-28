@@ -104,6 +104,9 @@ The unit's shell is **pdksh 5.2.14** and its toolbox is small. Read
 - `expr` is there, but it exits 1 when the result is 0, which stops a
   `set -e` script: write ``N=`expr $N + 1` || :`` or use `awk`.
 - `grep` takes `\|` as plain text: use `grep -e A -e B`.
+- Never search inside a jar or program with `grep`: two units found nothing in
+  a file that had the word (#371, #374). Compare its size with the card's copy
+  (guard 26).
 - The installer runs under `set -eu`. Never end a block (if, case arm, loop,
   `{ }`) with `A && B`; no `! cmd` as a statement; `${1+"$@"}` instead of
   `"$@"`; `echo` expands backslashes (`unit_shell_lint.py` E1-E8; E8: no function named like a shell alias, such as `stop` or `type`).

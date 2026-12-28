@@ -475,11 +475,13 @@ COVER_BIN=/mnt/app/eso/lib/gal_dualscreen/carplay_cover
 setconf() { sed "s|^#*$1=.*|$1=$2|" $PKG/gal_dualscreen.conf > /tmp/conf.new && cp /tmp/conf.new $PKG/gal_dualscreen.conf; }
 jars() { for j in $PKG/thirdparty/VCAndroidAuto*.jar; do echo "$1" > $j; done; }
 gone() { if [ -f $COVER_BIN ]; then res "$1" FAIL "carplay_cover is there"; else res "$1" PASS -; fi; }
-setconf CLUSTERMAP_MUSIC_INFO 1; setconf CLUSTERMAP_CARPLAY_COVER 1
-jars "a build without it"
+# Without the track info asked for, no jar of this card is loaded.
+setconf CLUSTERMAP_MUSIC_INFO 0; setconf CLUSTERMAP_TURN_INFO 0; setconf CLUSTERMAP_CARPLAY_COVER 1
+jars "another build than any the unit has"
 run_update cover_oldjar; expect cover_oldjar CLUSTERMAP_INSTALL_OK
 expect cover_oldjar "CarPlay cover art: not installed"
 gone cover_oldjar.absent
+setconf CLUSTERMAP_MUSIC_INFO 1
 jars "a build with CarPlayCover.class"
 run_update cover; expect cover CLUSTERMAP_INSTALL_OK
 # Only a jar lsd.sh starts counts: one that is just lying there shows nothing

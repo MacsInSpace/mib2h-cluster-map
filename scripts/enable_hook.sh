@@ -2500,7 +2500,9 @@ fi
 # the car's CarPlay never asks for it (#19, #162). carplay_cluster.sh starts it
 # when the file is there, and the track-info jar hands the picture to the
 # cockpit. Only with a loaded jar that can (class CarPlayCover): without one
-# the program would run for nothing. Off by default.
+# the program would run for nothing. Every build on the card has it (guard 26),
+# so the loaded one is told by its size. Searching the jar for the class name
+# found nothing on two cars that had it (#371, #374). Off by default.
 COVER_DST=$PRELOAD_WRITE_DIR/carplay_cover
 COVER=`sed -n 's/^CLUSTERMAP_CARPLAY_COVER=\([01]\)[ 	]*$/\1/p' \
     "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null | tail -1`
@@ -2509,8 +2511,12 @@ COVER_OLD_JAR=
 if [ "$COVER" = 1 ] && [ -r "$CARD_ROOT/lsd_jar.sh" ]; then
     for COVER_TRY in VCAndroidAutoMusic.jar VCAndroidAutoTurns.jar VCAndroidAuto.jar; do
         if sh "$CARD_ROOT/lsd_jar.sh" loaded $COVER_TRY; then
-            # A jar's list of files is plain text.
-            if grep -q CarPlayCover "/mnt/app/eso/hmi/lsd/jars/$COVER_TRY" 2>/dev/null; then
+            COVER_SIZE=`file_size "/mnt/app/eso/hmi/lsd/jars/$COVER_TRY"`
+            COVER_HIT=0
+            for COVER_SRC in "$COVER_TRY" "${COVER_TRY%.jar}_K3342.jar"; do
+                if [ "${COVER_SIZE:-0}" != 0 ] && [ "$COVER_SIZE" = "`file_size "$CARD_ROOT/thirdparty/$COVER_SRC"`" ]; then COVER_HIT=1; fi
+            done
+            if [ "$COVER_HIT" -eq 1 ]; then
                 COVER_JAR=$COVER_TRY
             else
                 COVER_OLD_JAR=$COVER_TRY
