@@ -106,7 +106,7 @@ A car that isn't listed is refused, with nothing written.
 
 | | Trains |
 |---|---|
-| Car-tested | VW Golf `MHI2_ER_VWG13_P4521`; Audi A3 `MHI2_ER_AU37x_P5089`; Audi A4 B9 `MHI2_ER_AUG22_K3346` |
+| Car-tested | VW `MHI2_ER_VWG13_P4521`, `K4525`; Audi A3 `MHI2_ER_AU37x_P5089`; Audi A4 B9 `MHI2_ER_AUG22_K3346` |
 | VW, not car-tested | `MHI2_ER_VWG11_K3342`, `K3332`, `P3301`; US `MHI2_US_VWG13_P3659`; China `MHI2_CN_VW48x_P0627`, `P0841`, `P1102` |
 | Skoda, not car-tested | `MHI2_ER_SKG13_P4526`, `P4518`; `MHI2_ER_SKG11_K3333`, `K3343` |
 | SEAT, not car-tested | `MHI2_ER_SEG11_K4522`, `P4193`, `P4517`, `P4709`, `P3302` |
