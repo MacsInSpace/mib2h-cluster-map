@@ -427,12 +427,13 @@ if grep -q '^CLUSTERMAP_HAS=.*ownjava' $PC 2>/dev/null && [ -f $AW ]; then
     RD=/mnt/app/eso/lib/gal_dualscreen
     direct() { DV=`sed -n 's/^GAL_PLAYER_NVSS_DIRECT=//p' $PC | tail -1`; echo ${DV:-1}; }
     share() {   # name, wanted value, wanted marks
-        SM=`cd $RD; ls speed_badge_direct.mark route_tile_direct.mark 2>/dev/null | sed 's/_direct.mark//'`; SM=`echo $SM`
+        SM=`cd $RD; ls speed_badge_direct.mark route_tile_direct.mark car_data_direct.mark 2>/dev/null | sed 's/_direct.mark//'`; SM=`echo $SM`
         if [ "`direct`" = "$2" ] && [ "$SM" = "$3" ]; then res share.$1 PASS -; else res share.$1 FAIL "direct=`direct` marks=$SM"; fi
     }
     cp $PC /tmp/share_conf.bak; cp $OWN /tmp/share_own.bak 2>/dev/null || : > /tmp/share_own.bak
+    sh $PKG/GEM/car_data_off.sh > /tmp/gem_share.out 2>&1   # a card may have it on; its own part is below
     SD=`direct`; if [ "$SD" = 0 ]; then S1=; S2=; else S1=speed_badge; S2=route_tile; fi
-    sh $PKG/GEM/route_tile_on.sh > /tmp/gem_share.out 2>&1
+    sh $PKG/GEM/route_tile_on.sh >> /tmp/gem_share.out 2>&1
     if ! grep -q 'route tile is only for' /tmp/gem_share.out; then
         share tile_on 0 "$S2"
         sh $PKG/GEM/speed_badge_on.sh >> /tmp/gem_share.out 2>&1; share both_on 0 "$S2"
@@ -444,6 +445,22 @@ if grep -q '^CLUSTERMAP_HAS=.*ownjava' $PC 2>/dev/null && [ -f $AW ]; then
         sh $PKG/GEM/route_tile_on.sh >> /tmp/gem_share.out 2>&1
         sh $AW CLUSTERMAP_SPEED_BADGE 0 >> /tmp/gem_share.out 2>&1; share badge_off_page 0 "$S2"
         sh $PKG/GEM/route_tile_off.sh >> /tmp/gem_share.out 2>&1; share all_off_page $SD ""
+        # the car data is the third; another style goes back to its own place
+        if [ "$SD" = 0 ]; then S3=; else S3=car_data; fi
+        sh $PKG/GEM/speed_badge_on.sh >> /tmp/gem_share.out 2>&1
+        sh $PKG/GEM/car_data_on.sh >> /tmp/gem_share.out 2>&1; share car_on 0 "$S1"
+        sh $PKG/GEM/speed_badge_off.sh >> /tmp/gem_share.out 2>&1; share car_keeps 0 "$S3"
+        car_lines() { grep "^CLUSTERMAP_CAR_DATA" $PC | tr '\n' ' '; }
+        sh $PKG/GEM/car_place_bottom_left.sh >> /tmp/gem_share.out 2>&1
+        if grep -q '^CLUSTERMAP_CAR_DATA_BOTTOM=8$' $PC; then res share.car_place PASS -; else res share.car_place FAIL "`car_lines`"; fi
+        echo "800 298 135 113 113 142 1" > /tmp/clustermap-cardata.where   # as the player writes it on a C7.5
+        sh $PKG/GEM/car_place_bottom_right.sh >> /tmp/gem_share.out 2>&1
+        if grep -q '^CLUSTERMAP_CAR_DATA_RIGHT=128$' $PC && grep -q '^CLUSTERMAP_CAR_DATA_TOP=113$' $PC && grep -q '^CLUSTERMAP_CAR_DATA_BOTTOM=-1$' $PC; then res share.car_dial PASS -; else res share.car_dial FAIL "`car_lines`"; fi
+        rm -f /tmp/clustermap-cardata.where
+        sh $PKG/GEM/car_data_horizontal.sh >> /tmp/gem_share.out 2>&1
+        if grep -q '^CLUSTERMAP_CAR_DATA_STYLE=2$' $PC && grep -q '^CLUSTERMAP_CAR_DATA_BOTTOM=-1$' $PC; then res share.car_style PASS -; else res share.car_style FAIL "`car_lines`"; fi
+        sh $PKG/GEM/car_data_status.sh >> /tmp/gem_share.out 2>&1
+        sh $PKG/GEM/car_data_off.sh >> /tmp/gem_share.out 2>&1; share car_off $SD ""
         if N=`shell_noise /tmp/gem_share.out`; then res share.shell FAIL "`echo "$N" | head -2`"; fi
     fi
     cp /tmp/share_conf.bak $PC; cp /tmp/share_own.bak $OWN

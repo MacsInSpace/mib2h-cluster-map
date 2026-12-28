@@ -40,7 +40,8 @@ fi
 [ -n "$ASM_JAR" ] && [ -f "$ASM_JAR" ] || { echo "ERROR: ASM jar not found; set ASM_JAR"; exit 1; }
 OURS=('local/clustermap/SpeedBadge.class' 'local/clustermap/CarSpeed.class' 'local/clustermap/CarSign.class'
       'local/clustermap/SpeedPlace.class' 'local/clustermap/SpeedPlaceFilter.class'
-      'local/clustermap/CarClock.class')
+      'local/clustermap/CarClock.class'
+      'local/clustermap/CarData.class' 'local/clustermap/FuelNow.class')
 
 if [ -n "${IBM_JDK_DIR:-}" ]; then
     [ -x "$IBM_JDK_DIR/bin/javac" ] || { echo "ERROR: no javac in IBM_JDK_DIR=$IBM_JDK_DIR"; exit 1; }

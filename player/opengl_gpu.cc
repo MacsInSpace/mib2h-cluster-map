@@ -850,6 +850,7 @@ static void nvss_ask_keyframe(int how) {
 }
 static bool g_badgeOn = false;            /* CLUSTERMAP_SPEED_BADGE (player/badge.h) */
 static bool g_routeOn = false;            /* CLUSTERMAP_ROUTE_TILE (player/route_tile.h) */
+static bool g_carOn = false;              /* CLUSTERMAP_CAR_DATA (player/car_data.h) */
 
 #ifdef __QNX__
 struct NvssOpenParams { uint32_t output, reserved; uint8_t priority, useLayer, layer, pad; uint32_t buffers, r2, r3; };
@@ -982,6 +983,8 @@ static bool nvss_open(int frameW, int frameH, int windowW, int windowH,
         LOG("speed badge: not drawn, this decoder draws straight to the cockpit (GAL_PLAYER_NVSS_DIRECT=0 lets the player draw it)");
     if (g_routeOn)
         LOG("route tile: not drawn, this decoder draws straight to the cockpit (GAL_PLAYER_NVSS_DIRECT=0 lets the player draw it)");
+    if (g_carOn)
+        LOG("car data: not drawn, this decoder draws straight to the cockpit (GAL_PLAYER_NVSS_DIRECT=0 lets the player draw it)");
     return true;
 }
 
@@ -1647,6 +1650,7 @@ static void check_program(GLuint prog, const char* name) {
 #include "picture.h"
 #include "badge.h"
 #include "route_tile.h"
+#include "car_data.h"
 
 void InitGL() {
     GLuint vs = glCreateShader(GL_VERTEX_SHADER);
@@ -2625,6 +2629,8 @@ static void load_player_config() {
                 g_splashOn = atoi(val) != 0;
             } else if (route_conf_key(key, val)) {
                 /* CLUSTERMAP_ROUTE_TILE*: player/route_tile.h, read again live there. */
+            } else if (car_conf_key(key, val)) {
+                /* CLUSTERMAP_CAR_DATA*: player/car_data.h, read again live there. */
             } else if (badge_conf_key(key, val)) {
                 /* CLUSTERMAP_SPEED_BADGE*: player/badge.h, read again live there. */
             } else if (strcmp(key, "CLUSTERMAP_HD_RECOVERY") == 0) {
@@ -3330,6 +3336,8 @@ int main(int argc, char* argv[]) {
             badge_draw(windowWidth, windowHeight, now_us());
             route_conf_reload(confChanged);
             route_draw(windowWidth, windowHeight, now_us());
+            car_conf_reload(confChanged);
+            car_draw(windowWidth, windowHeight, now_us());
 
 #ifdef __QNX__
             if (!eglSwapBuffers(eglDisplay, eglSurface)) {

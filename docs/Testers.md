@@ -137,6 +137,7 @@ What we read in them:
 |---|---|
 | `update_result.txt` | your train and its interface build (`lsd.jxe` size) |
 | `clustermap-speedbadge.log` | whether the car's speed, the camera's traffic signs and the navigation's limit reach the unit (`speed from:`, `camera sign`, `limit:` lines) |
+| `clustermap-cardata.log` | which of the car data values reach the unit (`first altitude:`, `consumption since the start`, `chart: a bar finished`). With `CLUSTERMAP_CAR_DATA_LOG=1` it also has the speed all along the drive: do not post that one |
 | `speed_badge_places.txt` | where you placed the badge, on which window size |
 | `clustermap-speedbadge.where` | where the player drew it |
 | `clustermap-aatouch.log` | whether the touchpad gave finger moves, the cursor's speed, the taps sent, and whether the phone was told of a touchscreen (`announce:`, for CarPlay `carplay startService:`) |

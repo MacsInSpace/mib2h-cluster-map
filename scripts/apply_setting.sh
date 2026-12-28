@@ -211,15 +211,17 @@ esac || failed "Could not write the settings. Nothing changed."
 # The speed is drawn with OpenGL, so the unit's decoder must decode into memory
 # (GAL_PLAYER_NVSS_DIRECT=0), as in GEM/speed_badge_on.sh. The mark says that
 # this changed it, so switching the speed off puts it back. The route tile
-# needs it too: while that is on, it takes over the mark and its OFF puts it back.
+# and the car data need it too: one that is on takes over the mark and its OFF puts it back.
 DIRECT_MARK="$PRELOAD_WRITE_DIR/speed_badge_direct.mark"
-TILE_ON=`now CLUSTERMAP_ROUTE_TILE`
+HEIR=
+if [ "`now CLUSTERMAP_CAR_DATA`" = 1 ]; then HEIR=car_data_direct.mark; fi
+if [ "`now CLUSTERMAP_ROUTE_TILE`" = 1 ]; then HEIR=route_tile_direct.mark; fi
 MARK_NEW=0
 if [ "$KEY=$VAL" = CLUSTERMAP_SPEED_BADGE=1 ] && [ "`now GAL_PLAYER_NVSS_DIRECT`" != 0 ]; then
     conf_line "$OWNER" GAL_PLAYER_NVSS_DIRECT 0 && : > "$DIRECT_MARK" ||
         failed "Could not write the settings. Nothing changed."
     MARK_NEW=1
-elif [ "$KEY=$VAL" = CLUSTERMAP_SPEED_BADGE=0 ] && [ -f "$DIRECT_MARK" ] && [ "$TILE_ON" != 1 ]; then
+elif [ "$KEY=$VAL" = CLUSTERMAP_SPEED_BADGE=0 ] && [ -f "$DIRECT_MARK" ] && [ -z "$HEIR" ]; then
     conf_line "$OWNER" GAL_PLAYER_NVSS_DIRECT 1 || failed "Could not write the settings. Nothing changed."
 fi
 sync
@@ -269,7 +271,7 @@ if [ -n "$WHY" ]; then
 fi
 if [ "$KEY=$VAL" = CLUSTERMAP_SPEED_BADGE=0 ] && [ -f "$DIRECT_MARK" ]; then
     app_rw
-    if [ "$TILE_ON" = 1 ]; then mv -f "$DIRECT_MARK" "$PRELOAD_WRITE_DIR/route_tile_direct.mark"; else rm -f "$DIRECT_MARK"; fi
+    if [ -n "$HEIR" ]; then mv -f "$DIRECT_MARK" "$PRELOAD_WRITE_DIR/$HEIR"; else rm -f "$DIRECT_MARK"; fi
     sync
 fi
 case "$KEY" in

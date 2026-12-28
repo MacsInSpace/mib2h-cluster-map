@@ -397,6 +397,10 @@ package() {
   c++ -std=c++11 -O1 "$ROOT/tests/route_tile_test.cc" -o "$ROOT/build/route_tile_test" &&
      ( T=$(mktemp -d) && cd "$T" && "$ROOT/build/route_tile_test" >/dev/null; r=$?; rm -rf "$T"; exit $r ) ||
      { echo "REJECTED: tests/route_tile_test.cc failed"; exit 1; }
+  # The car data's place, looks and bar (player/car_data.h), the same way.
+  c++ -std=c++11 -O1 "$ROOT/tests/car_data_test.cc" -o "$ROOT/build/car_data_test" &&
+     ( T=$(mktemp -d) && cd "$T" && "$ROOT/build/car_data_test" >/dev/null; r=$?; rm -rf "$T"; exit $r ) ||
+     { echo "REJECTED: tests/car_data_test.cc failed"; exit 1; }
   bad=$(perl -ne 'if (/\r|[^\x00-\x7F]/) { print "$ARGV\n"; close ARGV }' "$D"/*.sh "$D"/scripts/*.sh "$D"/GEM/*.sh "$D"/final/*.sh "$D"/carplay/*.sh "$S"/Custom/GreenMenu/*.esd "$D"/gal_dualscreen.conf | sort -u)
   [ -z "$bad" ] || { echo "REJECTED: CR or non-ASCII in: $bad"; exit 1; }
   (cd "$D" && shasum -a 256 libgal_hook.so stream-player profile_check hwcheck/nvprobe hwcheck/clip_800x480.h264 profiles.conf lib/libdmdt_flush.so carplay/libcarplay_cluster.so carplay/carplay_cover carplay/ClusterMapWheelZoom.jar carplay/ClusterMapNavAsiaZoom.jar carplay/ClusterMapVWWheelZoom.jar carplay/ClusterMapGfxKeep.jar carplay/ClusterMapStart.jar carplay/ClusterMapSpeed.jar carplay/ClusterMapAaTouch.jar carplay/ClusterMapSoftkeys.jar carplay/ClusterMapBapZoom.jar carplay/AAcoverart_hook.jar carplay/VCViewSwitch.jar carplay/A3JavaBootstrap.jar > SHA256SUMS.txt)

@@ -17,6 +17,7 @@
 #   ClusterMapSpeed      the speed over the map: on/off, type, place and size
 #   ClusterMapTouchpad   Android Auto cursor on the MMI touchpad, its speed and logs
 #   ClusterMapRoute      the route tile beside the turn card
+#   ClusterMapCarData    consumption (now and average) and altitude over the map
 #   ClusterMapHeaterKey  hold the console RADIO key for the auxiliary heater (AU57x)
 # The four entries most owners use stay on the first screen, numbered, so a
 # reply can say "ClusterMap > 3". Screen names are one word and unique across
@@ -843,3 +844,63 @@ script
 script
     value   sys 1 0x0100 "/fs/sda0/ClusterMap/GEM/route_tile_status.sh"
     label   "11. Route tile: status and last lines"
+
+screen ClusterMapCarData ClusterMap
+
+keyValue
+    value   String sys 0x00000000 0
+    label   "mib-cluster-map: consumption now, its average, altitude."
+    poll    0
+
+keyValue
+    value   String sys 0x00000000 0
+    label   "Over the map. First time: ON, install again, reboot."
+    poll    0
+
+script
+    value   sys 1 0x0100 "/fs/sda0/ClusterMap/GEM/car_data_on.sh"
+    label   "1. Car data ON: round, along a dial"
+
+script
+    value   sys 1 0x0100 "/fs/sda0/ClusterMap/GEM/car_data_horizontal.sh"
+    label   "2. Car data ON: horizontal"
+
+script
+    value   sys 1 0x0100 "/fs/sda0/ClusterMap/GEM/car_data_off.sh"
+    label   "3. Car data OFF"
+
+script
+    value   sys 1 0x0100 "/fs/sda0/ClusterMap/GEM/car_place_top_left.sh"
+    label   "4. Start from the top left"
+
+script
+    value   sys 1 0x0100 "/fs/sda0/ClusterMap/GEM/car_place_top_right.sh"
+    label   "5. Start from the top right"
+
+script
+    value   sys 1 0x0100 "/fs/sda0/ClusterMap/GEM/car_place_bottom_left.sh"
+    label   "6. Start from the bottom left"
+
+script
+    value   sys 1 0x0100 "/fs/sda0/ClusterMap/GEM/car_place_bottom_right.sh"
+    label   "7. Start from the bottom right"
+
+script
+    value   sys 1 0x0100 "/fs/sda0/ClusterMap/GEM/car_place_move_h.sh"
+    label   "8. Move horizontally: turn the knob, press it to save"
+
+script
+    value   sys 1 0x0100 "/fs/sda0/ClusterMap/GEM/car_place_move_v.sh"
+    label   "9. Move vertically: turn the knob, press it to save"
+
+script
+    value   sys 1 0x0100 "/fs/sda0/ClusterMap/GEM/car_place_size.sh"
+    label   "10. Size: turn the knob, press it to save"
+
+script
+    value   sys 1 0x0100 "/fs/sda0/ClusterMap/GEM/car_place_reset.sh"
+    label   "11. Back to the built-in place and size"
+
+script
+    value   sys 1 0x0100 "/fs/sda0/ClusterMap/GEM/car_data_status.sh"
+    label   "12. Car data: status and last lines"

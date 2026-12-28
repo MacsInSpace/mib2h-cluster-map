@@ -9,9 +9,9 @@ import java.lang.reflect.Method;
 /**
  * mib-cluster-map: moves a picture the player draws over the map with the MMI
  * knob: the speed badge, for the green menu's ClusterMap > ClusterMapSpeed
- * (GEM/speed_place.sh), and the route tile, for ClusterMap > ClusterMapRoute
- * (GEM/route_place.sh). Each has its own three files (ITEMS); the knob moves
- * one at a time.
+ * (GEM/speed_place.sh), the route tile, for ClusterMap > ClusterMapRoute, and
+ * the car data, for ClusterMap > ClusterMapCarData. Each has its own three
+ * files (ITEMS); the knob moves one at a time.
  *
  * The menu's "move horizontally", "move vertically" or "size" writes "h",
  * "v" or "s" to the item's MOVE. This class's thread sees it within POLL_MS and starts the knob
@@ -21,7 +21,8 @@ import java.lang.reflect.Method;
  * corner it is measured from: a left gap grows, a right gap shrinks. A
  * badge still at the built-in place gets measured from the left (or top)
  * first. For the size a detent is one pixel of height, larger to the right,
- * the item's smallest to largest and at most a third of the window's height
+ * the item's smallest to largest and at most a third of the window's height,
+ * two for the car data
  * (the player's limits), the width keeping the picture's shape; the gaps give
  * way so all of it stays inside. Every move is written to PLACE, which the player reads four times
  * a second, so the badge moves as the knob turns. Pressing the knob or BACK
@@ -37,19 +38,22 @@ import java.lang.reflect.Method;
  */
 public final class SpeedPlace implements Runnable {
     /* What the knob can place: name, MOVE, PLACE, WHERE (the player's), smallest and largest height. */
-    private static final String[] NAMES = {"speed badge", "route tile"};
-    private static final String[] SETTINGS = {"CLUSTERMAP_SPEED_BADGE=1", "CLUSTERMAP_ROUTE_TILE=1"};
+    private static final String[] NAMES = {"speed badge", "route tile", "car data"};
+    private static final String[] SETTINGS = {"CLUSTERMAP_SPEED_BADGE=1", "CLUSTERMAP_ROUTE_TILE=1",
+        "CLUSTERMAP_CAR_DATA=1"};
     private static final String[] MOVES = {
         System.getProperty("clustermap.speedplace.move", "/tmp/clustermap-speedbadge.move"),
-        "/tmp/clustermap-routetile.move"};
+        "/tmp/clustermap-routetile.move", "/tmp/clustermap-cardata.move"};
     private static final String[] PLACES = {
         System.getProperty("clustermap.speedplace.place", "/tmp/clustermap-speedbadge.place"),
-        "/tmp/clustermap-routetile.place"};
+        "/tmp/clustermap-routetile.place", "/tmp/clustermap-cardata.place"};
     private static final String[] WHERES = {
         System.getProperty("clustermap.speedplace.where", "/tmp/clustermap-speedbadge.where"),
-        "/tmp/clustermap-routetile.where"};
-    private static final int[] SIZE_MINS = {30, 40};
-    private static final int[] SIZE_MAXS = {120, 160};
+        "/tmp/clustermap-routetile.where", "/tmp/clustermap-cardata.where"};
+    private static final int[] SIZE_MINS = {30, 40, 30};
+    private static final int[] SIZE_MAXS = {120, 160, 240};
+    /* The most of the window's height, in thirds. */
+    private static final int[] SIZE_THIRDS = {1, 1, 2};
     private static final long POLL_MS = 500L, IDLE_MS = 30000L, FAST_MS = 90L, MAX_MS = 120000L;
     /* In rounds of POLL_MS: the settings every 10 s, a picture that is off every 2 s. */
     private static final int CONF_ROUNDS = 20, OFF_ROUNDS = 4;
@@ -269,7 +273,7 @@ public final class SpeedPlace implements Runnable {
     /* d > 0: right, down or larger. Keeps the corner; under WAKE. */
     private static void move(int d) {
         if (mode == 's') {
-            int most = Math.min(SIZE_MAXS[item], Math.min(winH / 3, winW * shapeH / shapeW));
+            int most = Math.min(SIZE_MAXS[item], Math.min(winH * SIZE_THIRDS[item] / 3, winW * shapeH / shapeW));
             h = Math.max(SIZE_MINS[item], Math.min(most, h + d));
             w = h * shapeW / shapeH; // the picture keeps its shape, as the player draws it
             size = h;

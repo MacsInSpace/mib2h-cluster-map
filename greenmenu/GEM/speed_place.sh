@@ -1,8 +1,9 @@
 #!/bin/sh
 # Green menu: places the speed badge (ClusterMap > ClusterMapSpeed, 4 to 11),
-# or with "route" first the route tile (ClusterMap > ClusterMapRoute, 3 to 10;
-# route_place.sh), the same way with its own files and settings.
-#   speed_place.sh [route] tl|tr|bl|br   start from a corner, GAP from both edges
+# or with "route" first the route tile (ClusterMap > ClusterMapRoute, 3 to 10),
+# with "car" the car data (ClusterMap > ClusterMapCarData, 4 to 11), the same
+# way with its own files and settings.
+#   speed_place.sh [route|car] tl|tr|bl|br   start from a corner, GAP from both edges
 #   speed_place.sh h|v           move it with the MMI knob (the jar's
 #                                SpeedPlace), until the knob or BACK is
 #                                pressed or 30 s pass without a turn
@@ -15,7 +16,7 @@
 # window, so owners' places can become built-in ones.
 . "`dirname "$0"`/common.sh"
 CONF=/mnt/app/eso/lib/gal_dualscreen/gal_dualscreen.conf
-# The knob mode (SpeedPlace in ClusterMapSpeed.jar) logs to the badge's log for both.
+# The knob mode (SpeedPlace in ClusterMapSpeed.jar) logs to the badge's log for all.
 BADGE_LOG=/tmp/clustermap-speedbadge.log
 GAP=8
 if [ "${1:-}" = route ]; then
@@ -28,6 +29,16 @@ if [ "${1:-}" = route ]; then
     RECORD="$PKG/run_logs/route_tile_places.txt"
     BUILT_IN="joined to Google's turn card"
     MENU="ClusterMapRoute 1"
+elif [ "${1:-}" = car ]; then
+    shift
+    NAME_IS="Car data"
+    KEY=CLUSTERMAP_CAR_DATA
+    PLACE=/tmp/clustermap-cardata.place
+    MOVE=/tmp/clustermap-cardata.move
+    WHERE=/tmp/clustermap-cardata.where
+    RECORD="$PKG/run_logs/car_data_places.txt"
+    BUILT_IN="the built-in place"
+    MENU="ClusterMapCarData 1 or 2"
 else
     NAME_IS="Speed badge"
     KEY=CLUSTERMAP_SPEED_BADGE
@@ -141,11 +152,24 @@ case "$WHAT" in
             bl) GL=$GAP; GB=$GAP; NAME="bottom left" ;;
             br) GR=$GAP; GB=$GAP; NAME="bottom right" ;;
         esac
+        # The round car data on the A6/A7 C7.5's 800x298: the corners are behind
+        # the dials, so it starts along that side's dial, at the size that fits it
+        # (right: a bar 13 px outside the circle about 912,268 with radius 277).
+        if [ "$KEY" = CLUSTERMAP_CAR_DATA ] && [ -r "$WHERE" ]; then
+            read WW WH X Y BW BH ST < "$WHERE"
+            if [ "$WW $WH $ST" = "800 298 1" ]; then
+                GB=-1; GT=113; GS=0
+                case "$WHAT" in
+                    tl|bl) GL=135; NAME="left dial" ;;
+                    *) GR=128; NAME="right dial" ;;
+                esac
+            fi
+        fi
         show
         save || exit 1
         sleep 1
         record "start $NAME"
-        echo "$NAME_IS: $NAME corner, `words`. Saved."
+        echo "$NAME_IS: from the $NAME, `words`. Saved."
         ;;
     reset)
         GL=-1; GR=-1; GT=-1; GB=-1; GS=0
@@ -202,7 +226,7 @@ case "$WHAT" in
         echo "$NAME_IS saved: `words`, $SZ."
         ;;
     *)
-        echo "usage: $0 [route] tl|tr|bl|br|h|v|s|reset" >&2
+        echo "usage: $0 [route|car] tl|tr|bl|br|h|v|s|reset" >&2
         exit 2
         ;;
 esac

@@ -279,6 +279,52 @@ once.
 
 </details>
 
+<a id="car-data"></a>
+<details>
+<summary><code>CLUSTERMAP_CAR_DATA</code>: consumption, average and altitude over the map (shipped: off)</summary>
+
+`CLUSTERMAP_CAR_DATA=1` draws the consumption right now as a bar with its
+number, the average since the start (Ø) and the altitude (`player/car_data.h`,
+`CarData` in `ClusterMapSpeed.jar`). Car-tested
+on one A6 C7.5 (3.0 TDI) with Android Auto; the consumption right now is not compared with
+the dash's own yet. A car that does not send its
+consumption right now, such as the A6/A7 C7.5, still sends the running average of
+its consumption chart; the last seconds are worked out from that and the speed
+(`FuelNow`), up to a second late. Standing, the number is litres an hour (l/h), 0.0 with the
+engine off (start-stop). For about 20 seconds every 5 minutes, when the chart begins a new
+bar, it is a guess from the speed and what was measured just before. Below 30 km/h and just after
+a stop it is over the last 5 to 10 metres, or every start would show 99.9. It is empty in the
+first metres after the unit's start, and up to 5 minutes when that happens while driving. Until the car gives its average since the start, Ø is worked out the
+same way from this start of the unit, so it can differ from the dash. Another car's chart may work
+differently: a value that does not fit is noticed, and the consumption right now is then left out. The bar ends at the
+highest consumption of the last 2 minutes that lasted 5 seconds, at least 20 and at most 40 l/100 km, with a mark at every 5, and is empty while standing.
+Where the car's average is in mpg or km/l the bar is the other way round, the longer the better: 0 to
+50 mpg (UK 60, 20 km/l), all of it red to 15.7 mpg, yellow at 23.5 and green from 47; rolling without
+fuel it is full and says 99. With mpg the altitude is in feet, and standing the number is gallons an hour.
+The unit is that of the car's own averages. No car with these units has tried it yet.
+The altitude comes from the car's own navigation, in steps of 5 m.
+
+| Setting | Values |
+|---|---|
+| `CLUSTERMAP_CAR_DATA` | `1` on, `0` off (default) |
+| `CLUSTERMAP_CAR_DATA_STYLE` | `1` round, along a dial; `2` horizontal; `0` (default) round on the A6/A7 C7.5, horizontal elsewhere |
+| `CLUSTERMAP_CAR_DATA_BAR` | `auto` (default: consumption right now); `boost`, `power`, `torque` on a car that sends them; `off` |
+| `CLUSTERMAP_CAR_DATA_LOG` | `1`: `/tmp/clustermap-cardata.log` also has what the car sent and the speed twice a second, to check the consumption after a drive; do not post such a log. `0` (default) |
+| `CLUSTERMAP_CAR_DATA_SIZE` | height 30-240, `0` the place's |
+| `CLUSTERMAP_CAR_DATA_LEFT`, `_RIGHT`, `_TOP`, `_BOTTOM` | gaps in pixels, `-1` the place's |
+
+The map's own brightness decides between the night look (white) and the day
+look (dark); the bar is green at first, yellow at 10 l/100 km and red from 15 in both. A value
+the car does not send shows `--` for 30 seconds and is then left out. Green
+menu: `ClusterMapCarData`: 1 round, 2 horizontal, 3 off, 4-11 place it as the
+speed badge, 12 the status. Right of the middle the round one is mirrored, for
+the right dial; on the A6/A7 C7.5 its corner entries start along the left or
+right dial. Every save adds a line to
+`ClusterMap/run_logs/car_data_places.txt`. The first time, switch it on, then
+install and reboot once.
+
+</details>
+
 ## 2. Android Auto map: size and position
 
 These change **Android Auto only**. CarPlay has its own in section 5.

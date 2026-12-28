@@ -29,6 +29,7 @@ import org.dsi.ifc.androidauto2.ServiceConfiguration;
 public class DSIAndroidAuto2TransferObjectFactory implements IDSIAndroidAuto2TransferObjectFactory {
     private static final String[] FEATURES = {
         "local.clustermap.SpeedBadge", "local.clustermap.SpeedPlace", "local.clustermap.CarClock",
+        "local.clustermap.CarData",
         "local.clustermap.AaInputLog", "local.clustermap.AaTouch", "local.clustermap.AaTouchKnob",
         "local.clustermap.SoftkeyDpad", "local.clustermap.BapZoom",
     };
