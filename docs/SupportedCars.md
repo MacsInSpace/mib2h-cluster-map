@@ -47,8 +47,8 @@ switching on: see [Features](Features.md).
 
 | Train | Cars | Android Auto map | CarPlay map | Stays on a route | Extras | Note |
 |---|---|---|---|---|---|---|
-| `MHI2_ER_SEG11_P4708` | Leon, Cupra | **Works** | Not known | Needs a setting | track and turn info |  |
-| `MHI2_ER_SEG11_P4709` | Leon, Cupra, Tarraco | **Works** | **Works** | Yes | track and turn info |  |
+| `MHI2_ER_SEG11_P4708` | Leon, Cupra, Cupra Ateca | **Works** | **Works** | Needs a setting | track and turn info |  |
+| `MHI2_ER_SEG11_P4709` | Leon, Cupra, Cupra Ateca, Tarraco | **Works** | **Works** | Yes | track and turn info |  |
 | `MHI2_ER_SEG11_P4193` |  | Should work | Not known | Needs a setting |  |  |
 | `MHI2_ER_SEG11_P4517` |  | Should work | Should work | Needs a setting |  |  |
 | `MHI2_ER_SEG11_K4522` |  | Should work | Should work | Needs a setting |  |  |

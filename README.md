@@ -6,6 +6,10 @@ If this saves you a dealer visit, a [coffee](https://buymeacoffee.com/macsinspac
 Puts your phone's map on the digital cluster of Volkswagen-group cars with a
 Harman MIB2 / MIB2.5 High head unit ("Discover Pro").
 
+**For MIB2 High / MIB2.5 High only (Harman). Your firmware name must start with
+`MHI2_`.** Not for MIB1, MIB2 Standard, MIB3 or `MHI2Q_`
+([how to find it](docs/FAQ.md#find-train)).
+
 | Phone | On the cluster |
 |---|---|
 | Android Auto | The Google Maps or Waze map, live. Working on many VW, SEAT, Skoda and Audi units |
@@ -22,7 +26,7 @@ model; the full list with trains is in the FAQ):
 | Make | Models |
 |---|---|
 | VW | Golf 7 / 7.5 (incl. GTE, R, Alltrack), Passat B8 (incl. GTE, Alltrack, R wagon), Tiguan, Arteon |
-| SEAT | Leon / Cupra (`P4708`, `P4709`), Tarraco |
+| SEAT / Cupra | Leon / Cupra (`P4708`, `P4709`), Cupra Ateca, Tarraco |
 | Skoda | Superb 3, Kodiaq (`P4526`, `P4523`) |
 | Audi | A4 B9 (EU, US, Japan; also with the colour DIS), Q5 FY, A3/S3/RS3 8V, A6/A7/RS7 C7.5 (EU, US, China, Korea, Taiwan), TT 8S, Q2, Q7 4M (China) |
 | Porsche | Panamera 971 (first car, its own settings: see the FAQ) |
