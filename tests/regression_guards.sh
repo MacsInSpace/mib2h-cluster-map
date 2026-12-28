@@ -78,6 +78,8 @@ grep -q '^#CLUSTERMAP_VC_VIEW_SYNC=1$' config/gal_dualscreen.conf && ! grep -q '
     bad "config/gal_dualscreen.conf must ship CLUSTERMAP_VC_VIEW_SYNC commented out"
 [ "`grep '^train ' config/profiles.conf | grep ' aacover' | awk '{print $2}'`" = MHI2_ER_AU37x_P5089 ] ||
     bad "aacover is only for MHI2_ER_AU37x_P5089 until another car tests it"
+[ "`grep '^train ' config/profiles.conf | grep ' carplayrgd' | awk '{print $2}'`" = MHI2_ER_AU57x_K3663 ] ||
+    bad "carplayrgd is only for MHI2_ER_AU57x_K3663 until another car tests it"
 # vcviewsync: P5089 (car-tested) and P5098 (#99, owner 2026-12-22: same code
 # by fingerprint, opt-in test); any other train needs its own check first.
 [ "`grep '^train ' config/profiles.conf | grep ' vcviewsync' | awk '{print $2}' | tr '\n' ' '`" = "MHI2_ER_AU37x_P5089 MHI2_ER_AU43x_P5098 " ] ||
@@ -191,8 +193,8 @@ grep -q '^region[0-9]* = "Korea"' tools/make_metainfo.py ||
 #     must start over past a cap; a new one is listed here with how it is
 #     capped, or this fails. (clustermap_apply.log: one installer run, written
 #     anew by each change from the settings page.)
-LOGS_CAPPED="clustermap-carkey.log clustermap-calllog.log clustermap-heater.log clustermap-telkey.log clustermap-mediatext.log clustermap-wheelkeys.log gal_dualscreen.log stream-player.log clustermap-gfxstate.log clustermap-wheelzoom.log clustermap-cover.log aacoverart.log vcviewswitch.log carplay_cluster.log stream-player-carplay.log mib-settings-ui.log mib-settings.log clustermap_apply.log clustermap-softkeys.log clustermap-aainput.log clustermap-aatouch.log clustermap-speedbadge.log carplay_nav_voice.log"
-for L in `grep -rhoE '/tmp/[A-Za-z0-9_.-]+\.log' src carplay java player scripts greenmenu 2>/dev/null | sed 's|.*/||' | sort -u`; do
+LOGS_CAPPED="clustermap-carkey.log clustermap-calllog.log clustermap-heater.log clustermap-telkey.log clustermap-mediatext.log clustermap-wheelkeys.log gal_dualscreen.log stream-player.log clustermap-gfxstate.log clustermap-wheelzoom.log clustermap-cover.log aacoverart.log vcviewswitch.log carplay_cluster.log stream-player-carplay.log mib-settings-ui.log mib-settings.log clustermap_apply.log clustermap-softkeys.log clustermap-aainput.log clustermap-aatouch.log clustermap-speedbadge.log carplay_nav_voice.log clustermap-rgd.log"
+for L in `grep -rhoIE '/tmp/[A-Za-z0-9_.-]+\.log' src carplay java player scripts greenmenu 2>/dev/null | sed 's|.*/||' | sort -u`; do
     case " $LOGS_CAPPED altscreen111.log VCAndroidAuto.log " in
         *" $L "*) ;;
         *) bad "/tmp/$L has no size cap listed in regression_guards.sh (#66 review)" ;;
@@ -205,6 +207,7 @@ grep -q 'st_size > LOG_MAX' carplay/cover/carplay_cover.c || bad "clustermap-cov
 grep -q 'O_CREAT | O_TRUNC' carplay/nav_voice.c || bad "carplay_nav_voice.log lost its cap"
 grep -q '^#CLUSTERMAP_CARPLAY_NAV_VOICE=' config/gal_dualscreen.conf || bad "the CarPlay nav voice must ship off (commented out)"
 grep -q -- '-gt 1048576' carplay/carplay_cluster.sh || bad "stream-player-carplay.log lost its cap"
+grep -q 'RGD_LOG_MAX' carplay/iap2_rgd/rgd_adapter.c || bad "clustermap-rgd.log lost its cap"
 [ `grep -rl 'capped.length() > 65536L' java/androidadio/src java/a3bootstrap/src | wc -l` -ge 4 ] || bad "aacoverart.log lost its cap in a writer"
 grep -q 'LOG_MAX = ' java/gfxkeep/src/local/clustermap/GfxKeep.java || bad "clustermap-gfxstate.log lost its cap"
 for J in WheelZoom CarKey TelKey MediaText WheelKeys CallLog HeaterKey; do grep -q "LOG_MAX = " java/wheelzoom/src/local/clustermap/$J.java || bad "$J log lost its cap"; done
