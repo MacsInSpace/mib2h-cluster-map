@@ -34,7 +34,7 @@ Skoda	MHI2_ER_SKG11_K3343		-	-
 Skoda	MHI2_ER_SKG11_K3333		expected	-	
 Skoda	MHI2_ER_SKG11_K2129	Older firmware	update	update	Update to `K3343` first
 Audi	MHI2_ER_AUG22_K3346	A4 B9, Q5 FY	-	works	#14, #96, #295
-Audi	MHI2_ER_AUG22_K3344	A4 B9, Q5 FY	-	unknown	The older name of `K3346` (#14)
+Audi	MHI2_ER_AUG22_K3344	A4 B9, Q5 FY	-	expected	The older name of `K3346` (#14)
 Audi	MHI2_ER_AUG22_P3241	A4 B9 with the colour display	unknown	works	#304
 Audi	MHI2_US_AUG22_K3345	A4 B9 (US)	-	works	#301
 Audi	MHI2_US_AUG22_K3347	A4 B9 (US)	expected	-	
