@@ -310,7 +310,8 @@ edit the page itself. Add the train to the lists in
 An Audi A6/A7 C7.5 (`AU57x`) with no `train` line gets NavActiveIgnore and the
 hidden iPhone route by itself. The moment it has a line, it gets only the words
 on that line. Add `navignore` (and `hidenav` if needed) with it, or the map
-goes at every route, as it did on `P3634` in v1.2.24.
+goes at a route on a new install, as on `P3634` (v1.2.24) and `P0901` (from
+v1.2.18).
 
 ## Port your own car
 

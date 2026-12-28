@@ -191,7 +191,7 @@ run the two tools on it, then `sh tests/regression_guards.sh`.
 | test builds of v1.2.7 (not released) | a new arrows jar never reached the unit (#24) | the installer copied a jar only when none was loaded | `tests/unit_sim` step 3; `tests/lsd_jar_test.sh` |
 | a pull request, caught in review | picture crop on for every car (#85) | a one-car change made the default | guard 4; the opt-in rule |
 | up to v1.2.24 | error 113 at the end of the update (#348; cause likely, not proven) | the unit gives the final script 30 s, and the installer can need longer | guard 24 |
-| v1.2.24 | `P3634`: the map goes when a route starts | its new `train` line had no `navignore`, so it lost what it got as an unlisted A6/A7 | guard 24, rule 23 |
+| v1.2.24; from v1.2.18 | `P3634`; `P0901`: a new install no longer keeps the map on a route (found in the code, no report) | the new `train` line had no `navignore` and `hidenav`, so it lost what it got as an unlisted A6/A7 | guard 24, rule 23 |
 
 The pattern in the last three: a value or a path that was right on the test
 car was written as a constant. When fixing one, search for every other place

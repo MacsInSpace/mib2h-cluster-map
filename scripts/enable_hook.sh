@@ -2704,7 +2704,7 @@ if [ "$ON_UNIT" != 1 ]; then (
     echo "==================== IN PLAIN WORDS ===================="
     echo "Firmware: $TRAIN"
     if ! train_has "$PROFILES" "$TRAIN" map; then
-        echo "  No car has confirmed this firmware yet. Please tell us how it goes."
+        echo "  Not on our list of tested Android Auto maps yet. Please tell us how it goes."
     fi
     if [ "$HOOK_ENABLE" = 0 ]; then
         echo "Android Auto map: installed, but SWITCHED OFF (GAL_DUALSCREEN_ENABLE=0)."

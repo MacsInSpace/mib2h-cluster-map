@@ -101,7 +101,7 @@ switching on: see [Features](Features.md).
 | `MHI2_US_AU57x_P3327` | A6, A7 C7.5 (US) | Should work | **Works** | Yes |  | [#168](https://github.com/mib2h/mib2h-cluster-map/issues/168) |
 | `MHI2_US_AU57x_P3237` | A6, A7 C7.5 (US) | Should work | **Works** | Yes |  | [#176](https://github.com/mib2h/mib2h-cluster-map/issues/176) |
 | `MHI2_US_AU57x_K3324` | A6, A7 C7.5 (US) | Not known | Should work | Yes |  |  |
-| `MHI2_KR_AU57x_P0901` | A6, A7 C7.5 (Korea) | **Works** | Trial | Needs a setting |  | [#164](https://github.com/mib2h/mib2h-cluster-map/issues/164) |
+| `MHI2_KR_AU57x_P0901` | A6, A7 C7.5 (Korea) | **Works** | Trial | Yes |  | [#164](https://github.com/mib2h/mib2h-cluster-map/issues/164) |
 | `MHI2_CN_AU57x_K1006` | A6L, A7 C7.5 (China) | **Works** | **Works** | Yes | CarPlay wheel zoom | [#279](https://github.com/mib2h/mib2h-cluster-map/issues/279) |
 | `MHI2_TW_AUG11_S0011` | A6 C7.5 (Taiwan) | **Works** | Not known | Yes |  | [#313](https://github.com/mib2h/mib2h-cluster-map/issues/313) |
 | `MHI2_TW_AUG11_P0011` | A6, A7 C7.5 (Taiwan) | Should work | Trial | Needs a setting |  | [#243](https://github.com/mib2h/mib2h-cluster-map/issues/243) |
