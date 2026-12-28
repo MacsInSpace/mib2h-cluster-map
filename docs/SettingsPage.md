@@ -47,7 +47,7 @@ Choose **Cluster map**, a group, then a setting. Picking a value saves it.
 | Android Auto: size and position | Map size (DPI), and moving the car and the cards down, up, right or left |
 | CarPlay: size and position | Map size, and the same four moves |
 | Speed over the map | On/off, look, red over the limit, size, place, status. Only on the Audis this add-on fits |
-| Touchpad and soft keys | The MMI touchpad as a cursor in Android Auto, its speed, edge taps, drag and look, the soft keys around the knob as arrows. The same Audis |
+| Touchpad and soft keys | The MMI touchpad as a cursor in Android Auto and in CarPlay, its speed, edge taps, drag and look, the soft keys around the knob as arrows. The same Audis |
 | Help | Status check, save logs, collect files for porting, performance figures, settings page off |
 
 Two more groups, **Keys** and **Media and calls** (under **Model specific** >
