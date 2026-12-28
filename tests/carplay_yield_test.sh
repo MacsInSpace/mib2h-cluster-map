@@ -8,7 +8,8 @@ SH=${1:-bash}
 T=$(mktemp -d)
 FAIL=0
 ok() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; FAIL=1; fi; }
-sed -e "s|^PATH=.*|PATH=$PATH|" -e "s|^PLAYER=.*|PLAYER=$T/player|" -e "s|/tmp/|$T/|g" \
+# /tmp first: on Linux the scratch folder is itself under /tmp.
+sed -e "s|/tmp/|$T/|g" -e "s|^PATH=.*|PATH=$PATH|" -e "s|^PLAYER=.*|PLAYER=$T/player|" \
     -e "s|^YIELD_MAX=[0-9]*|YIELD_MAX=6|" -e "s|^COVER=.*|COVER=$T/none|" \
     -e 's|% 30|% 2|' carplay/carplay_cluster.sh > "$T/sup.sh"
 cat > "$T/player" <<P
