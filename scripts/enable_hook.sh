@@ -2333,6 +2333,9 @@ for OWN_F in start:-:ClusterMapStart.jar $OWN_FEATURES; do
         # The file goes too: it is this package's own and on the card.
         if sh "$CARD_ROOT/lsd_jar.sh" remove $OWN_JAR; then
             if mount -uw /mnt/app 2>/dev/null; then rm -f "$OWN_MARKER" /mnt/app/eso/hmi/lsd/jars/$OWN_JAR /mnt/app/eso/hmi/lsd/jars_off/$OWN_JAR; mount -ur /mnt/app 2>/dev/null || true; fi
+            if [ "$OWN_NAME" = bapzoom ] && [ -f "$WHEELZOOM_REVERSE" ]; then
+                if mount -uw /mnt/app 2>/dev/null; then rm -f "$WHEELZOOM_REVERSE"; mount -ur /mnt/app 2>/dev/null || true; fi
+            fi
             echo "Own features: $OWN_JAR taken out."
         else
             echo "WARNING: could not remove $OWN_JAR; lsd.sh is unchanged." >&2

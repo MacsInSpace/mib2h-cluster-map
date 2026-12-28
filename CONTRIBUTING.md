@@ -88,6 +88,8 @@ update may copy nothing else (guard 14 checks `tools/make_metainfo.py`).
 
 Leave a marker for what you add (`/mnt/app/eso/hmi/lsd/.aacluster_<name>_added`
 and the like) and remove it in `disable_hook.sh` / `greenmenu/GEM/uninstall.sh`.
+An add-on jar goes in both `OWN_FEATURES` (`enable_hook.sh`) and the uninstall's
+list (`disable_hook.sh`); guard 28 checks it.
 The uninstall never removes a file the config still loads, and it must work
 from any half-installed state. Add a scenario to `tests/unit_sim/scenarios.sh`
 if your change adds a new state.

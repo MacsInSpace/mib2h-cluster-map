@@ -365,5 +365,12 @@ grep -q 'fix_swapped_ints.py" --check "$D/thirdparty/NavActiveIgnore.jar"' build
 grep -q 'NAV_HAVE" = 27179' scripts/enable_hook.sh ||
     bad "the installer no longer replaces the old NavActiveIgnore.jar (guard 27)"
 
+# 28. Every add-on jar the installer can add (OWN_FEATURES) is also in the
+#     uninstall's list, or it would stay loaded after an uninstall.
+for f in `sed -n 's/^OWN_FEATURES="\(.*\)"$/\1/p' scripts/enable_hook.sh`; do
+    grep -q "for EXTRA in .* ${f%%:*}:${f##*:}[ ;]" scripts/disable_hook.sh ||
+        bad "disable_hook.sh does not take out ${f##*:} (guard 28)"
+done
+
 [ $FAIL = 0 ] && echo "regression guards ok"
 exit $FAIL

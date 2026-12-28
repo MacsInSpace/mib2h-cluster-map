@@ -300,7 +300,8 @@ if [ -f $AW ]; then
     # the roller on Audi and Porsche BAP cockpits, and the clearer spoken directions
     if [ "`pv CLUSTERMAP_CARPLAY`" != 0 ] && grep -q libcarplay_cluster /mnt/system/etc/eso/production/smartphone_integrator.json 2>/dev/null; then
         SI=/mnt/system/etc/eso/production/smartphone_integrator.json
-        BZ=`sed -n 's/^BAPZOOM_LSD_SIZES="\(.*\)"$/\1/p' $PKG/enable_hook.sh $PKG/scripts/enable_hook.sh 2>/dev/null | head -1`
+        BZ=`sed -n 's/^BAPZOOM_LSD_SIZES="\(.*\)"$/\1/p' /mnt/app/eso/lib/gal_dualscreen/pkg/enable_hook.sh /mnt/app/eso/lib/gal_dualscreen/pkg/scripts/enable_hook.sh 2>/dev/null | head -1`
+        if [ -z "$BZ" ]; then res apply.bapzoom_list FAIL "BAPZOOM_LSD_SIZES not found on the unit"; fi
         case " $BZ " in *" `wc -c < /ifs/lsd.jxe | sed 's/ //g'` "*)
             aw bapzoom_1 CLUSTERMAP_CARPLAY_WHEEL_ZOOM 1
             if oj ClusterMapBapZoom.jar && oj ClusterMapStart.jar; then res apply.bapzoom_in PASS -; else res apply.bapzoom_in FAIL "not loaded"; fi
@@ -354,13 +355,18 @@ fi
 if grep -q '^CLUSTERMAP_HAS=.*ownjava' $PC 2>/dev/null; then
     cp $OWN /tmp/own4d.bak 2>/dev/null || : > /tmp/own4d.bak
     for k in SPEED_BADGE AA_TOUCH_CURSOR SOFTKEY_DPAD; do echo "CLUSTERMAP_$k=1" >> $OWN; done
+    echo CLUSTERMAP_CARPLAY_WHEEL_ZOOM=reverse >> $OWN
     run_update ownon; expect ownon CLUSTERMAP_INSTALL_OK
+    BZ=`sed -n 's/^BAPZOOM_LSD_SIZES="\(.*\)"$/\1/p' /mnt/app/eso/lib/gal_dualscreen/pkg/enable_hook.sh /mnt/app/eso/lib/gal_dualscreen/pkg/scripts/enable_hook.sh 2>/dev/null | head -1`
+    case " $BZ " in *" `wc -c < /ifs/lsd.jxe | sed 's/ //g'` "*)
+        if [ -f /mnt/app/eso/hmi/lsd/jars/ClusterMapBapZoom.jar ]; then res own.bapzoom_in PASS -; else res own.bapzoom_in FAIL "not added"; fi ;;
+    esac
     OL=/mnt/app/eso/hmi/lsd
     if [ -f $OL/jars/ClusterMapStart.jar ] && [ -f $OL/jars/ClusterMapSpeed.jar ] && [ -f $OL/jars/ClusterMapAaTouch.jar ] && [ -f $OL/jars/ClusterMapSoftkeys.jar ]; then res own.all_in PASS -
     else res own.all_in FAIL "`ls $OL/jars | grep ClusterMap | $T/tr '\n' ' '`"; fi
     : > "$PKG/UNINSTALL.txt"; run_update ownoff; rm -f "$PKG/UNINSTALL.txt"
-    OB=`ls $OL/jars $OL/jars_off 2>/dev/null | grep 'ClusterMap\(Start\|Speed\|AaTouch\|Softkeys\)' | $T/tr '\n' ' '`
-    if [ -z "$OB" ] && ! grep -q 'ClusterMapStart\|ClusterMapSpeed\|ClusterMapAaTouch\|ClusterMapSoftkeys' $OL/lsd.sh; then res own.uninstalled PASS -; else res own.uninstalled FAIL "left: $OB"; fi
+    OB=`ls $OL/jars $OL/jars_off 2>/dev/null | grep 'ClusterMap\(Start\|Speed\|AaTouch\|Softkeys\|BapZoom\)' | $T/tr '\n' ' '`
+    if [ -z "$OB" ] && ! grep -q 'ClusterMapStart\|ClusterMapSpeed\|ClusterMapAaTouch\|ClusterMapSoftkeys\|ClusterMapBapZoom' $OL/lsd.sh; then res own.uninstalled PASS -; else res own.uninstalled FAIL "left: $OB"; fi
     run_update ownback; expect ownback CLUSTERMAP_INSTALL_OK
     cp /tmp/own4d.bak $OWN; run_update ownplain; expect ownplain CLUSTERMAP_INSTALL_OK
 fi
