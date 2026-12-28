@@ -35,7 +35,7 @@ limited()
     done
     wait $LP 2>/dev/null || :
 }
-cp /tmp/gal_dualscreen.log /tmp/stream-player.log /tmp/gal_kombi_ready /tmp/clustermap_final.txt /tmp/VCAndroidAuto.log /tmp/vcviewswitch.log /tmp/mib-settings-ui.log /tmp/mib-settings.log $OUT/ 2>/dev/null
+cp /tmp/gal_dualscreen.log /tmp/stream-player.log /tmp/gal_kombi_ready /tmp/clustermap_final.txt /tmp/VCAndroidAuto.log /tmp/vcviewswitch.log /tmp/mib-settings-ui.log /tmp/mib-settings.log /tmp/hw_check.txt $OUT/ 2>/dev/null
 cp /tmp/clustermap-softkeys.log $OUT/ 2>/dev/null
 sloginfo > $OUT/sloginfo.txt 2>&1
 # The Java start-up line carries the car's VIN and SIM IMSI

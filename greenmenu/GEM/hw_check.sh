@@ -16,7 +16,8 @@ elif [ "$HWC_RC" -eq 2 ]; then
     echo "Nothing was decided about this unit's decoder: fix the card and run the check again."
 else
     echo "Leave the hardware decoder off on this unit. Please report this screen"
-    echo "(the details are in ClusterMap/logs/hw_check.txt on the card)."
+    if [ "$CHECK_FILE" = /tmp/hw_check.txt ]; then echo "(the details are in /tmp/hw_check.txt until the unit restarts; Save logs copies them)."
+    else echo "(the details are in ClusterMap/logs/hw_check.txt on the card)."; fi
 fi
 # last line: the settings page shows only this one
 case "$HWC_RC" in

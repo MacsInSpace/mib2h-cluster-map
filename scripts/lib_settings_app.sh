@@ -60,7 +60,13 @@ settings_app_off()
         echo "Settings page: this card has no uninstaller for it. Use the card it was installed from."
         return 1
     fi
-    sh "$sa/uninstall.sh" || return 1
+    sa_un=$sa/uninstall.sh
+    case "$sa" in
+        # from the unit's own copy: it writes its result beside itself, so it runs in /tmp
+        /mnt/app/*) sa_un=/tmp/mib-settings-uninstall.sh
+            cp "$sa/uninstall.sh" $sa_un 2>/dev/null || { echo "Settings page: could not start its uninstaller."; return 1; } ;;
+    esac
+    sh "$sa_un" || return 1
     echo "Settings page: OFF after a reboot (hold the power button for 10 seconds)."
     return 0
 }

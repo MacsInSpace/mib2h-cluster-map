@@ -42,7 +42,7 @@ Choose **Cluster map**, a group, then a setting. Picking a value saves it.
 
 | Group | Settings and buttons |
 |---|---|
-| Phone map on the cockpit | Hide the phone's map now, show it again (Android Auto and CarPlay) |
+| First row, no group: Show/hide cluster map | Show or Hide, at once (Android Auto and CarPlay). A restart of the unit shows it again |
 | Android Auto | Map on/off, day/night, start-up splash, restart the map now, picture size, decoder and its check, keep the phone's map, less lag, keep the map during a route, keep the turn arrows |
 | CarPlay | Map on/off, what it shows (map, turn card), where the turn card goes, keep the map during a route, speed limit, compass, arrival time |
 | Android Auto: size and position | Map size (DPI), and moving the car and the cards down, up, right or left |
@@ -85,8 +85,9 @@ from it. The map itself always fills the picture, so on an empty road you may
 see little change. The CarPlay numbers are in cockpit pixels. **Back to this car's tested values**,
 the last row of each size group, undoes all of that group's changes at once.
 
-**Buttons** (status, logs, checks) need the card in the unit. The page shows
-the script's last line; the full text is in the green menu.
+**Buttons** work without the card too, except **Save logs to SD** and **Collect
+files for porting**, which save files to it. The page shows the script's last
+line; the full text is in the green menu.
 
 Only in the green menu: install, uninstall, switching to turn arrows without
 the map, and the large porting collect.
@@ -127,7 +128,7 @@ Any of these, then reboot. The cluster map itself stays.
 - On the page: **Help** > **Settings page OFF**
 - Green menu: `ClusterMapSupport` > **8. Settings page on the screen OFF**
 
-Each needs the card in the unit. If you installed the page from
+The green menu needs the card in the unit; the page does not. If you installed the page from
 mib-settings' own card, use that card to remove it.
 
 ## If something is wrong

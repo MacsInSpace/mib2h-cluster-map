@@ -345,6 +345,24 @@ if [ -f $AW ]; then
     mv $CARD/ClusterMap.out $PKG
     run_update afterpage; expect afterpage CLUSTERMAP_INSTALL_OK
     if [ "`pv GAL_SECONDARY_INSETS`" = "$WANT" ]; then res apply.survives_install PASS -; else res apply.survives_install FAIL "`pv GAL_SECONDARY_INSETS`, want $WANT"; fi
+    # The page's buttons with the card out: everything but the two that save files to it.
+    mv $PKG $CARD/ClusterMap.out
+    snap /tmp/snapb0
+    while read -r A I P; do
+        [ "$A" = A ] || continue
+        case "$P" in card:*savelogs.sh|card:*collect_for_porting.sh) continue ;; esac
+        case "$P" in */GEM/*) ;; *) continue ;; esac
+        # the page's own removal is run in 5 (settings.off)
+        case "$P" in *opt_settings_off.sh) if [ -f "$P" ]; then res button.$I PASS -; else res button.$I FAIL "$P is not on the unit"; fi; continue ;; esac
+        sh $MS/mset.sh run mib-cluster-map $I > /tmp/gem_button_$I.out 2>&1; c=$?
+        if N=`shell_noise /tmp/gem_button_$I.out`; then res button.$I FAIL "`echo "$N" | head -2`"
+        elif [ $c -ne 0 ] || grep -q -e 'not found on' -e 'not on this card' -e 'incomplete' /tmp/gem_button_$I.out; then res button.$I FAIL "rc=$c `tail -1 /tmp/gem_button_$I.out`"
+        else res button.$I PASS -; fi
+    done < $MS/apps/mib-cluster-map.idx
+    snap /tmp/snapb1
+    if $T/cmp -s /tmp/snapb0 /tmp/snapb1; then res button.unit_unchanged PASS -
+    else res button.unit_unchanged FAIL "`$T/diff /tmp/snapb0 /tmp/snapb1 | grep '^[<>]' | head -4`"; fi
+    mv $CARD/ClusterMap.out $PKG
     # back to the state before, for the menu tests below
     cp /tmp/writer_own.bak $OWN; run_update pageback; expect pageback CLUSTERMAP_INSTALL_OK
     snap /tmp/snapw1
@@ -417,7 +435,8 @@ if [ -d $PKG/settings ]; then
     else
         if grep -q '^MSET_INSTALL_OK' /tmp/gem_settings_on.out && [ -f $L/mibsettings/BY_CLUSTERMAP ]; then res settings.on PASS -
         else res settings.on FAIL "`tail -3 /tmp/gem_settings_on.out`"; fi
-        sh $PKG/GEM/opt_settings_off.sh > /tmp/gem_settings_off.out 2>&1
+        # as the page runs it: from the unit's own copy
+        sh /mnt/app/eso/lib/gal_dualscreen/pkg/GEM/opt_settings_off.sh > /tmp/gem_settings_off.out 2>&1
         snap /tmp/snaps1
         if settings_there; then res settings.off FAIL "still there"; else res settings.off PASS -; fi
         $T/diff /tmp/snaps0 /tmp/snaps1 | grep '^[<>]' > /tmp/settings_diff
