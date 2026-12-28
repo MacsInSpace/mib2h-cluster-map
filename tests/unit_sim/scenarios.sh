@@ -573,7 +573,7 @@ if [ -d /prev/ClusterMap ]; then
     if [ -f $NAVJ ]; then
         case "`cat /net/rcc/dev/shmem/version.txt`" in
             *_AU*|*_POG*|*_VWG11_*) ;;
-            *) cp /prev/ClusterMap/thirdparty/NavActiveIgnore.jar $NAVJ; echo "upgrade: the owner's own NavActiveIgnore.jar" ;;
+            *) cp /sim/NavActiveIgnore.toolbox.jar $NAVJ; echo "upgrade: the owner's own NavActiveIgnore.jar" ;;
         esac
     fi
     snap /tmp/snapu0
@@ -586,13 +586,17 @@ if [ -d /prev/ClusterMap ]; then
     snap /tmp/snapu1
     if grep -q CLUSTERMAP_INSTALL_OK /tmp/prev.result; then
         if grep -q '^GAL_SECONDARY_UI_THEME=2' $IC; then res upgrade.keeps_setting PASS -; else res upgrade.keeps_setting FAIL "the owner's GAL_SECONDARY_UI_THEME=2 is gone"; fi
-        # The toolbox's NavActiveIgnore.jar has reversed event numbers (#383).
-        if [ "`wc -c < /mnt/app/eso/hmi/lsd/jars/NavActiveIgnore.jar 2>/dev/null`" = 27179 ]; then
-            case "`cat /net/rcc/dev/shmem/version.txt`" in
-                *_VWG11_*) res upgrade.navignore PASS "left alone on this interface" ;;
-                *) res upgrade.navignore FAIL "the old NavActiveIgnore.jar is still there" ;;
-            esac
-        else res upgrade.navignore PASS -; fi
+        # The toolbox's NavActiveIgnore.jar has reversed event numbers (#383),
+        # v1.2.25's one class too many repaired (#393).
+        NAVSZ=`wc -c < /mnt/app/eso/hmi/lsd/jars/NavActiveIgnore.jar 2>/dev/null`
+        case "$NAVSZ" in
+            27179|26285)
+                case "`cat /net/rcc/dev/shmem/version.txt`" in
+                    *_VWG11_*) res upgrade.navignore PASS "left alone on this interface" ;;
+                    *) res upgrade.navignore FAIL "an old NavActiveIgnore.jar ($NAVSZ bytes) is still there" ;;
+                esac ;;
+            *) res upgrade.navignore PASS - ;;
+        esac
     fi
     : > "$PKG/UNINSTALL.txt"; run_update upgrade_un; rm -f "$PKG/UNINSTALL.txt"
     expect upgrade_un CLUSTERMAP_UNINSTALL_OK
