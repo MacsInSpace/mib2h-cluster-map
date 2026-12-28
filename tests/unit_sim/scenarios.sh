@@ -62,6 +62,11 @@ SUM_CP=no; if grep -q 'libcarplay_cluster.so' /mnt/system/etc/eso/production/sma
 SUM_SAYS=no; if grep -q '^CarPlay map: installed\.$' /tmp/install.result; then SUM_SAYS=yes; fi
 if [ $SUM_CP = $SUM_SAYS ]; then res summary.carplay PASS $SUM_CP; else res summary.carplay FAIL "says $SUM_SAYS, unit has $SUM_CP"; fi
 SUM_NI=no; if sh $PKG/lsd_jar.sh loaded NavActiveIgnore.jar && [ -s /mnt/app/eso/hmi/lsd/jars/NavActiveIgnore.jar ]; then SUM_NI=yes; fi
+# An Audi or Porsche needs the Audi build (#155). A placeholder for a jar the unit had is another
+# build, as the toolbox's VW one is: the summary is right to say the map will go.
+case "`cat /net/rcc/dev/shmem/version.txt`" in *_AU*|*_POG*)
+    if [ "`wc -c < /mnt/app/eso/hmi/lsd/jars/NavActiveIgnore.jar 2>/dev/null`" != "`wc -c < $PKG/thirdparty/NavActiveIgnore_Audi.jar`" ]; then SUM_NI=no; fi ;;
+esac
 SUM_SAYS=no; if grep -q '^When a route starts: the map should stay' /tmp/install.result; then SUM_SAYS=yes; fi
 if [ $SUM_NI = $SUM_SAYS ]; then res summary.route PASS $SUM_NI; else res summary.route FAIL "says $SUM_SAYS, unit has $SUM_NI"; fi
 # No warning about something this unit does not have.
