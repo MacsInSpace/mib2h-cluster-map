@@ -2074,6 +2074,12 @@ WHEELZOOM_TRY_SIZES="44051746 44046185"
 # pass tests/vwwheelzoom_check.sh, but no car has run yet: VW Golf P4521
 # (55840541), SEAT K4522 (55631081), Chinese VW48x P1102 (55915411).
 VW_WHEELZOOM_TRY_SIZES="55840541 55631081 55915411"
+# Audi and Porsche cockpits on BAP (A3, A4, A5, Q2, Q5, Q7, TT, R8, Panamera,
+# Cayenne): ClusterMapBapZoom.jar, one of the package's own features further
+# down (OWN_FEATURES), which replaces no stock class. Only when the owner asks
+# (1 or reverse): the way in is car-tested (Su, Q7 K0730; aberbic, A4), this
+# jar is not yet. The lsd.jxe builds tests/bapzoom_check.sh passed on.
+BAPZOOM_LSD_SIZES="58125000 58130366 58131096 58138568 59397876 60117693 60118566 60614684 60618295 60645336 60653771 60653999 60662140 60678349 60679081 61837490 61947000 61971385 62046082 64562977 64563034 64718920 64719177"
 WHEELZOOM_REVERSE=$PRELOAD_WRITE_DIR/wheel_zoom_reverse
 WHEELZOOM_ID_FILE=$PRELOAD_WRITE_DIR/wheel_zoom_id
 # CLUSTERMAP_WHEEL_KEYS (0 | log | remap, with _NEXT / _PREV model ids): the
@@ -2141,6 +2147,18 @@ else
         fi
     done
 fi
+BAPZOOM=0
+BAPZOOM_FITS=0
+for WZ_TRY in $BAPZOOM_LSD_SIZES; do
+    if [ "$WZ_LSD" = "$WZ_TRY" ]; then BAPZOOM_FITS=1; fi
+done
+if [ "$BAPZOOM_FITS" = 1 ] && [ -z "$WZ_NAME" ]; then
+    WZ_TRY_NOTE="this way in is not yet car-tested; CLUSTERMAP_CARPLAY_WHEEL_ZOOM=1 (or reverse) in gal_dualscreen.conf to try it"
+    if [ "$WZ_ASKED" = 1 ] && [ "$CARPLAY_OK" -eq 1 ]; then
+        BAPZOOM=1
+        WZ_TRY_NOTE="as one of the package's own features (see below)"
+    fi
+fi
 WZ_WHY=
 if [ "$WZ" = 0 ]; then
     WZ_WHY="turned off (CLUSTERMAP_CARPLAY_WHEEL_ZOOM=0)"
@@ -2204,7 +2222,7 @@ if [ -z "$WZ_WHY" ]; then
     fi
 else
     case "$TRAIN" in
-        *_AU57x_*|*_SKG13_P4526|*_VWG13_P4521*|*_SEG11_K4522*|*_VW48x_P1102*) echo "CarPlay map: steering-wheel zoom not installed, $WZ_WHY." ;;
+        *_AU57x_*|*_AU*|*_POG*|*_SKG13_P4526|*_VWG13_P4521*|*_SEG11_K4522*|*_VW48x_P1102*) echo "CarPlay map: steering-wheel zoom not installed, $WZ_WHY." ;;
     esac
 fi
 
@@ -2223,6 +2241,9 @@ fi
 #   ClusterMapSoftkeys.jar the four soft keys around the knob as a D-pad,
 #                          in Android Auto and CarPlay;
 #                          CLUSTERMAP_SOFTKEY_DPAD=1
+#   ClusterMapBapZoom.jar  the roller zooms the CarPlay map on BAP cockpits;
+#                          CLUSTERMAP_CARPLAY_WHEEL_ZOOM=1 or reverse, on its
+#                          own list of builds (BAPZOOM, further up)
 # A feature's jar is added only while one of its settings is 1, and the
 # start jar only with one of them; with every setting off nothing is added,
 # and what this installer added before is taken out again (only where it put
@@ -2235,7 +2256,7 @@ fi
 # P5098. VW, SEAT, Skoda and the older Audi firmwares have no such class;
 # any other build is skipped and the install says why.
 OWN_JAVA_LSD_SIZES="44688282 44686159 44051746 58131096 58138568 60618295 60645336 60653771 43229093 58125000"
-OWN_FEATURES="speed:CLUSTERMAP_SPEED_BADGE:ClusterMapSpeed.jar touch:CLUSTERMAP_AA_TOUCH_CURSOR+CLUSTERMAP_CP_TOUCH_CURSOR+CLUSTERMAP_AA_INPUT_LOG:ClusterMapAaTouch.jar softkeys:CLUSTERMAP_SOFTKEY_DPAD:ClusterMapSoftkeys.jar"
+OWN_FEATURES="speed:CLUSTERMAP_SPEED_BADGE:ClusterMapSpeed.jar touch:CLUSTERMAP_AA_TOUCH_CURSOR+CLUSTERMAP_CP_TOUCH_CURSOR+CLUSTERMAP_AA_INPUT_LOG:ClusterMapAaTouch.jar softkeys:CLUSTERMAP_SOFTKEY_DPAD:ClusterMapSoftkeys.jar bapzoom:CLUSTERMAP_CARPLAY_WHEEL_ZOOM:ClusterMapBapZoom.jar"
 OWN_LSD=`file_size /ifs/lsd.jxe`
 OWN_FITS=0
 for OWN_SIZE in $OWN_JAVA_LSD_SIZES; do
@@ -2251,6 +2272,13 @@ for OWN_F in $OWN_FEATURES; do
     OWN_KEYS=${OWN_F#*:}
     OWN_KEYS=${OWN_KEYS%%:*}
     OWN_HIT=0
+    if [ "$OWN_NAME" = bapzoom ]; then
+        if [ "$BAPZOOM" = 1 ]; then
+            OWN_ASKED="${OWN_ASKED:+$OWN_ASKED, }$OWN_KEYS"
+            if [ "$OWN_CAN" = 1 ]; then OWN_ON="$OWN_ON $OWN_NAME"; fi
+        fi
+        continue
+    fi
     for OWN_KEY in `echo "$OWN_KEYS" | sed 's/+/ /g'`; do
         OWN_V=`sed -n "s/^$OWN_KEY=\([0-9]*\)[ 	]*$/\1/p" "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null | tail -1`
         if [ "$OWN_V" = 1 ]; then
@@ -2291,6 +2319,14 @@ for OWN_F in start:-:ClusterMapStart.jar $OWN_FEATURES; do
         fi
     fi
 done
+case " $OWN_ON " in
+    *" bapzoom "*)
+        if mount -uw /mnt/app 2>/dev/null; then
+            if [ "$WZ" = reverse ]; then : > "$WHEELZOOM_REVERSE"; else rm -f "$WHEELZOOM_REVERSE"; fi
+            mount -ur /mnt/app 2>/dev/null || true
+        fi
+        echo "CarPlay map: steering-wheel zoom on ($WZ): the roller zooms the CarPlay map while it is on the cockpit. Not yet car-tested here, please tell us how it goes." ;;
+esac
 if [ -n "$OWN_ADDED" ]; then
     echo "Own features: $OWN_ADDED added for $OWN_ASKED (checked against this unit's interface); they start after the reboot."
 elif [ -z "$OWN_ASKED" ]; then
