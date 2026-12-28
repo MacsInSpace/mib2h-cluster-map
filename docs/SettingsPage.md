@@ -4,7 +4,7 @@ Since v1.2.23 the card can add a page to the car's own menu where you change
 the cluster map's settings by touch: no green menu, no editing on a computer.
 It is **off until you switch it on**, and it is still a test: seen working,
 saving included, on a VW Golf (`P4521`) and on an Audi A3 (`P5089`) and A4 B9
-(`K3346`). On every other car below it has only been checked on a computer
+(`K3346`), and opened from the row menu on a VW with `K3342`. On every other car below it has only been checked on a computer
 against that car's firmware.
 
 The page comes from a separate project,
