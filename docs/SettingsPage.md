@@ -111,7 +111,7 @@ A car that isn't listed is refused, with nothing written.
 | Skoda, not car-tested | `MHI2_ER_SKG13_P4526`, `P4518`; `MHI2_ER_SKG11_K3333`, `K3343` |
 | SEAT, not car-tested | `MHI2_ER_SEG11_K4522`, `P4193`, `P4517`, `P4709`, `P3302` |
 | Audi A3, Q2, not car-tested | `MHI2_ER_AU37x_P4203`; US `MHI2_US_AU37x_K5512`, `P5107`, `P4219`; `MHI2_ER_AU276_P5088`; US `MHI2_US_AU276_P5083` |
-| Audi A4 B9 family, Q7, not car-tested | `MHI2_ER_AUG22_P3241`, `K2156`, `K2161`; US `MHI2_US_AUG22_K3345`, `K3347`, `K2153`, `K2162`; China `MHI2_CN_AUG22_K0730` |
+| Audi A4 B9 family, Q7, not car-tested | `MHI2_ER_AUG22_K3344` (the same firmware as `K3346`), `P3241`, `K2156`, `K2161`; US `MHI2_US_AUG22_K3345`, `K3347`, `K2153`, `K2162`; China `MHI2_CN_AUG22_K0730` |
 | Other Audi (`AU43x`, `AU62x`), not car-tested | `MHI2_ER_AU43x_P5098`, `K1074`; `MHI2_ER_AU62x_P5099`, `K3331`; US `MHI2_US_AU43x_P5124`, `P5180`, `K1075`, `K1083`; US `MHI2_US_AU62x_P5125`, `P5181`, `K2569`, `K2588` |
 
 **Not yet:** the Audi A6/A7 C7.5 (`AU57x`, such as `K3663`), whose menus are
