@@ -105,7 +105,7 @@ static void view(const char* v) {
         return;
     }
     FILE* f = fopen(ROUTE_VIEW_NOW, "w");
-    fprintf(f, "%s\n", v);
+    if (v[0]) fprintf(f, "%s\n", v);   /* "": emptied, not written yet */
     fclose(f);
 }
 
@@ -189,8 +189,12 @@ int main() {
     check("sport only: hidden in the Classic view", frame(1440, 455), 0);
     view("sport");
     check("sport only: shown in the Sport view", frame(1440, 455), 1);
+    view("");
+    check("sport only: read between emptying and writing, still shown", frame(1440, 455), 1);
     view("large");
     check("sport only: hidden again on the switch back", frame(1440, 455), 0);
+    view("");
+    check("sport only: read between emptying and writing, still hidden", frame(1440, 455), 0);
     view(NULL);
     check("sport only: hidden with no view known", frame(1440, 455), 0);
     route_conf_key("CLUSTERMAP_ROUTE_TILE_VIEW", "any");

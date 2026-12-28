@@ -742,7 +742,8 @@ static void route_read(uint64_t nowUs) {
         char v[16] = "";
         FILE* vf = g_routeView[0] ? fopen(ROUTE_VIEW_NOW, "r") : NULL;
         if (vf) {
-            if (fscanf(vf, "%15s", v) != 1) v[0] = '\0';
+            if (fscanf(vf, "%15s", v) != 1)       /* the hook empties it, then writes: keep the last view */
+                snprintf(v, sizeof v, "%s", g_routeViewNow);
             fclose(vf);
         }
         if (strcmp(v, g_routeViewNow) != 0 && g_routeView[0])
