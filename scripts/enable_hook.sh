@@ -1767,6 +1767,29 @@ else
         echo "Java check: NavActiveIgnore is loaded (it was already on the unit, or added above)."
         # A6/A7: the VW build there patches classes this interface lacks.
         case "$TRAIN" in
+            *_VWG11_*|*_SKG11_*|*_SEG11_P3302*) ;;   # another interface: left alone
+            *_VW*|*_SKG*|*_SEG*)
+                # The toolbox's build (27179 bytes; ours too until v1.2.24) has
+                # its event numbers byte-reversed: Android Auto's exit button
+                # left a black centre screen (#383). The card has it repaired.
+                # lsd_jar.sh keeps the old file beside it; the uninstall puts
+                # an owner's own back.
+                if [ "$NAV_HAVE" = 27179 ] && [ -n "$NAV_WANT" ] && [ "$NAV_WANT" != 27179 ] &&
+                   [ "$KEEP_NAVIGNORE" -eq 0 ]; then
+                    if sh "$CARD_ROOT/lsd_jar.sh" add NavActiveIgnore.jar "$NAVIGNORE_SRC"; then
+                        echo "Java check: NavActiveIgnore.jar replaced by the repaired build (exit button, #383)."
+                        # Ours from an earlier version: not an owner's copy to
+                        # put back at the uninstall.
+                        if [ -f "$NAVIGNORE_MARKER" ] || [ -f "$NAVIGNORE_JAR_MARKER" ]; then
+                            if mount -uw /mnt/app 2>/dev/null; then
+                                rm -f /mnt/app/eso/hmi/lsd/jars/NavActiveIgnore.jar.before_update
+                                mount -ur /mnt/app 2>/dev/null || true
+                            fi
+                        fi
+                    else
+                        echo "WARNING: could not replace NavActiveIgnore.jar; the old one stays." >&2
+                    fi
+                fi ;;
             *_AU*)
                 if [ -n "$NAV_WANT" ] && [ "$NAV_HAVE" != "$NAV_WANT" ]; then
                     # The toolbox's VW build patches de.vw.* classes an Audi
@@ -2500,7 +2523,9 @@ fi
 # the car's CarPlay never asks for it (#19, #162). carplay_cluster.sh starts it
 # when the file is there, and the track-info jar hands the picture to the
 # cockpit. Only with a loaded jar that can (class CarPlayCover): without one
-# the program would run for nothing. Off by default.
+# the program would run for nothing. Every build on the card has it (guard 26),
+# so the loaded one is told by its size. Searching the jar for the class name
+# found nothing on two cars that had it (#371, #374). Off by default.
 COVER_DST=$PRELOAD_WRITE_DIR/carplay_cover
 COVER=`sed -n 's/^CLUSTERMAP_CARPLAY_COVER=\([01]\)[ 	]*$/\1/p' \
     "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null | tail -1`
@@ -2509,8 +2534,12 @@ COVER_OLD_JAR=
 if [ "$COVER" = 1 ] && [ -r "$CARD_ROOT/lsd_jar.sh" ]; then
     for COVER_TRY in VCAndroidAutoMusic.jar VCAndroidAutoTurns.jar VCAndroidAuto.jar; do
         if sh "$CARD_ROOT/lsd_jar.sh" loaded $COVER_TRY; then
-            # A jar's list of files is plain text.
-            if grep -q CarPlayCover "/mnt/app/eso/hmi/lsd/jars/$COVER_TRY" 2>/dev/null; then
+            COVER_SIZE=`file_size "/mnt/app/eso/hmi/lsd/jars/$COVER_TRY"`
+            COVER_HIT=0
+            for COVER_SRC in "$COVER_TRY" "${COVER_TRY%.jar}_K3342.jar"; do
+                if [ "${COVER_SIZE:-0}" != 0 ] && [ "$COVER_SIZE" = "`file_size "$CARD_ROOT/thirdparty/$COVER_SRC"`" ]; then COVER_HIT=1; fi
+            done
+            if [ "$COVER_HIT" -eq 1 ]; then
                 COVER_JAR=$COVER_TRY
             else
                 COVER_OLD_JAR=$COVER_TRY

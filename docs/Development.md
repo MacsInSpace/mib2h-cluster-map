@@ -65,8 +65,10 @@ is connected, instead of fighting our player for displayable 3 and
 Neither the stop nor the missing player counts towards the five failed spawns
 after which the player is given up for the session, and no backoff is added.
 The file is off unless another app creates it; `/tmp` is RAM, so a reboot
-clears it, and the hook clears it once when `gal` starts. Only the focus
-controller (`GAL_FOCUS_CONTROL`, on by default) reads it. Stale players are
+clears it, and the hook clears it once when `gal` starts. With Android Auto the
+focus controller (`GAL_FOCUS_CONTROL`, on by default) reads it; with CarPlay
+`carplay_cluster.sh` does, from the version after v1.2.24 (#386), with the same
+rules. Stale players are
 killed by their path (`/proc/<pid>/exefile`, the paths we start ours from),
 so another app's `stream-player` in its own folder is left alone; by name
 only where process paths cannot be read.
@@ -191,6 +193,8 @@ run the two tools on it, then `sh tests/regression_guards.sh`.
 | test builds of v1.2.7 (not released) | a new arrows jar never reached the unit (#24) | the installer copied a jar only when none was loaded | `tests/unit_sim` step 3; `tests/lsd_jar_test.sh` |
 | a pull request, caught in review | picture crop on for every car (#85) | a one-car change made the default | guard 4; the opt-in rule |
 | up to v1.2.24 | error 113 at the end of the update (#348; cause likely, not proven) | the unit gives the final script 30 s, and the installer can need longer | guard 24 |
+| up to v1.2.24 | Android Auto's exit button left a black centre screen on VW, Skoda and SEAT (#383) | the toolbox's `NavActiveIgnore.jar` has its event numbers byte-reversed; the leave event reached nobody | guard 27 |
+| v1.2.24 | CarPlay covers never installed (#371, #374) | the installer searched the jar for a class name, which finds nothing on the unit; the simulator had text stand-ins | guard 26 |
 | v1.2.24; from v1.2.18 | `P3634`; `P0901`: a new install no longer keeps the map on a route (found in the code, no report) | the new `train` line had no `navignore` and `hidenav`, so it lost what it got as an unlisted A6/A7 | guard 24, rule 23 |
 
 The pattern in the last three: a value or a path that was right on the test

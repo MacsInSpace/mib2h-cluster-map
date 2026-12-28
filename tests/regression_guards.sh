@@ -343,5 +343,25 @@ if ! grep -A1 '^if \[ "$ON_UNIT" != 1 \]; then ($' scripts/enable_hook.sh | grep
     bad "the plain summary in enable_hook.sh is not in its own subshell without set -eu (guard 25)"
 fi
 
+# 26. CarPlay covers were refused on every car that asked in v1.2.24 (#371, #374):
+#     the installer searched the jar for a class name, which finds nothing on
+#     the unit. It compares sizes with the card's jars now, so all of those
+#     must carry the class.
+if grep -n 'grep[^|]*"/mnt/app/eso/hmi/lsd/jars/' scripts/*.sh greenmenu/GEM/*.sh; then
+    bad "a script searches inside a jar: the unit's grep finds nothing there (guard 26, #371)"
+fi
+for j in thirdparty/mib2-android-auto-vc/VCAndroidAuto*.jar; do
+    python3 -I -c 'import sys, zipfile; sys.exit(0 if any("CarPlayCover" in n for n in zipfile.ZipFile(sys.argv[1]).namelist()) else 1)' "$j" ||
+        bad "$j has no CarPlayCover class: the installer would switch the covers on for nothing (guard 26)"
+done
+
+# 27. The toolbox's NavActiveIgnore.jar has its event numbers byte-reversed, so
+#     Android Auto's exit button left a black centre screen (#383). The build
+#     repairs it, and the installer replaces the old one.
+grep -q 'fix_swapped_ints.py" --check "$D/thirdparty/NavActiveIgnore.jar"' build_local.sh ||
+    bad "build_local.sh packs NavActiveIgnore.jar without the repair (guard 27)"
+grep -q 'NAV_HAVE" = 27179' scripts/enable_hook.sh ||
+    bad "the installer no longer replaces the old NavActiveIgnore.jar (guard 27)"
+
 [ $FAIL = 0 ] && echo "regression guards ok"
 exit $FAIL

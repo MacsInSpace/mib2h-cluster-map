@@ -294,7 +294,11 @@ package() {
      "$ROOT"/scripts/turn_by_turn.sh "$ROOT"/scripts/lsd_jar.sh "$D/"
   mkdir -p "$D/thirdparty" && cp "$ROOT"/thirdparty/mib2-android-auto-vc/VCAndroidAuto.jar "$ROOT"/thirdparty/mib2-android-auto-vc/VCAndroidAutoMusic.jar "$ROOT"/thirdparty/mib2-android-auto-vc/VCAndroidAutoMusic_K3342.jar "$ROOT"/thirdparty/mib2-android-auto-vc/VCAndroidAutoTurns.jar "$ROOT"/thirdparty/mib2-android-auto-vc/VCAndroidAutoTurns_K3342.jar "$D/thirdparty/" && \
      cp "$ROOT"/thirdparty/mib2-android-auto-vc/LICENSE "$D/thirdparty/VCAndroidAuto.LICENSE"
-  cp "$ROOT"/thirdparty/mib2-toolbox/NavActiveIgnore.jar "$D/thirdparty/" && cp "$ROOT"/thirdparty/mib2-toolbox/LICENSE "$D/thirdparty/NavActiveIgnore.LICENSE"
+  # Its int constants are byte-reversed; repaired here (tools/fix_swapped_ints.py, #383).
+  python3 -I "$ROOT/tools/fix_swapped_ints.py" "$ROOT/thirdparty/mib2-toolbox/NavActiveIgnore.jar" "$D/thirdparty/NavActiveIgnore.jar" >/dev/null &&
+     python3 -I "$ROOT/tools/fix_swapped_ints.py" --check "$D/thirdparty/NavActiveIgnore.jar" ||
+     { echo "REJECTED: NavActiveIgnore.jar not repaired"; exit 1; }
+  cp "$ROOT"/thirdparty/mib2-toolbox/LICENSE "$D/thirdparty/NavActiveIgnore.LICENSE"
   # The Audi build, for AU57x (thirdparty/navactiveignore-audi/README.md).
   cp "$ROOT"/thirdparty/navactiveignore-audi/NavActiveIgnore.jar "$D/thirdparty/NavActiveIgnore_Audi.jar" && \
      cp "$ROOT"/thirdparty/navactiveignore-audi/LICENSE "$D/thirdparty/NavActiveIgnore_Audi.LICENSE"
