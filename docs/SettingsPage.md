@@ -45,6 +45,7 @@ Choose **Cluster map**, a group, then a setting. Picking a value saves it.
 | First row, no group: Show/hide cluster map | Show or Hide, at once (Android Auto and CarPlay). A restart of the unit shows it again |
 | Android Auto | Map on/off, day/night, start-up splash, restart the map now, picture size, decoder and its check, keep the phone's map, less lag, keep the map during a route, keep the turn arrows |
 | CarPlay | Map on/off, what it shows (map, turn card), where the turn card goes, keep the map during a route, speed limit, compass, arrival time |
+| Main screen | How big Android Auto draws on the car's own big screen (DPI), not in the cockpit. Lower: smaller text and more on the screen |
 | Android Auto: size and position | Map size (DPI), and moving the car and the cards down, up, right or left |
 | CarPlay: size and position | Map size, and the same four moves |
 | Speed over the map | On/off, look, red over the limit, size, place, status. Only on the Audis this add-on fits |
