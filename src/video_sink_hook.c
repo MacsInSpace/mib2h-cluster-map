@@ -3242,7 +3242,7 @@ static int primary_density(void *sink, int density)
 
     if (sink == NULL || sink == g_secondary_sink) return density;
     value = getenv("GAL_PRIMARY_DPI");
-    if (value == NULL || value[0] == 0) return density;
+    if (value == NULL || value[0] == 0 || strcmp(value, "0") == 0) return density;
     want = strtoul(value, NULL, 10);
     if (want < 60ul || want > 400ul) {
         if (!logged) {

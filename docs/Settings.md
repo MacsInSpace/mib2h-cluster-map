@@ -374,12 +374,12 @@ next drive was 1440×542 again (#290). The player now logs
 </details>
 
 <details>
-<summary><code>GAL_PRIMARY_DPI</code>: Android Auto on the centre screen (shipped: off)</summary>
+<summary><code>GAL_PRIMARY_DPI</code>: Android Auto on the centre screen (shipped: <code>0</code>, the car's own)</summary>
 
 Not the cockpit: the **centre screen**. Lower shows smaller text and more on
-screen, higher larger, 60 to 400. The unit's own value is 213. The same as
-aawireless's DPI setting, which its passthrough mode loses. Reconnect the
-phone after installing. Car-tested in #71.
+screen, higher larger, 60 to 400; 0 is the unit's own value (213 on many
+cars). The same as aawireless's DPI setting, which its passthrough mode loses.
+On the settings page: Main screen > Android Auto size (DPI). Reconnect the phone after a change. Car-tested in #71.
 
 </details>
 
