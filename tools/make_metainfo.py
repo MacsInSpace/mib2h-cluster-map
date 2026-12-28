@@ -58,7 +58,7 @@ skipCheckVariant = "true"
 skipCheckRegion = "true"
 FinalScript = "./ClusterMap/final/finalScript.sh"
 FinalScriptChecksum = "{sha1(script)}"
-FinalScriptMaxTime = "30"
+FinalScriptMaxTime = "120"
 FinalScriptName = "Final Script"
 
 [ClusterMap\\final\\Dir]

@@ -41,7 +41,10 @@ TRACE=$VOLUME/ClusterMap/final_trace.txt
     echo "pwd=`pwd`"
 } >> $TRACE 2>&1
 on -f mmx /bin/sh $LOCAL/ClusterMap/final/update_run.sh $LOCAL "${1}" "${2}" >> $TRACE 2>&1
-echo "update_run.sh returned $?" >> $TRACE 2>&1
+RC=$?
+# How long it took: past FinalScriptMaxTime (metainfo2.txt) the unit probably
+# shows error 113, although the installer finishes (#348). SECONDS is ksh's own.
+echo "update_run.sh returned $RC after ${SECONDS} s" >> $TRACE 2>&1
 on -f mmx /bin/mount -ur $VOLUME
 
 echo Done.

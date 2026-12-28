@@ -32,7 +32,14 @@ and puts logging stand-ins in place of `mount`, `sync`, `slay`, `pidin`,
 7. **every green menu script**, with its exit code recorded in
    `build/unit_sim/codes.txt`;
 8. on a train that is not supported: a clear "NOT SUPPORTED" and an untouched
-   unit.
+   unit;
+9. **update over the last public release** (default settings only): an owner's
+   changed setting is kept, the unit ends up with the same files as a clean
+   install, and the uninstall still restores every original file. The release
+   is downloaded with `gh`; `UNIT_SIM_PREV` gives a folder instead, or `none`.
+
+It ends with the car-tested trains there are no unit files for, which it could
+not test.
 
 Each is run per train, per cockpit window size that make is known with, with
 the window listed by the display manager and not listed, and with default

@@ -10,6 +10,9 @@
 # train, named as the train, holding gal, lsd.sh, smartphone_integrator.json
 # as collected by "to only check compatibility" (porting_<train>). They are
 # firmware files and stay out of the repo. Without them the test is skipped.
+# The last public release is installed first in one scenario, then updated with
+# this card. It is downloaded with gh into build/prev_release; UNIT_SIM_PREV
+# gives a folder that holds a release's ClusterMap/ instead, or "none".
 # Exit 0 all pass, 1 a check failed, 77 skipped.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../.." && pwd)
@@ -21,6 +24,22 @@ command -v docker >/dev/null || { echo "unit_sim: docker not found; skipped"; ex
 sh "$ROOT/tools/docker_image.sh" $IMG "$HERE"
 OUT=${UNIT_SIM_OUT:-$ROOT/build/unit_sim}; mkdir -p "$OUT/sim"
 cp "$HERE/make_unit.sh" "$HERE/scenarios.sh" "$OUT/sim/"
+PREV=${UNIT_SIM_PREV:-}
+if [ -z "$PREV" ]; then
+    REPO=mib2h/mib2h-cluster-map
+    TAG=$(gh release view -R $REPO --json tagName --jq .tagName 2>/dev/null) || TAG=
+    [ -n "$TAG" ] || { echo "unit_sim: cannot find the last release, so an update over it is not tested. Sign in to gh, or set UNIT_SIM_PREV to a folder (or none)" >&2; exit 1; }
+    PREV=$ROOT/build/prev_release/$TAG
+    if [ ! -f "$PREV/ClusterMap/enable_hook.sh" ]; then
+        rm -rf "$PREV"; mkdir -p "$PREV"
+        gh release download "$TAG" -R $REPO -p '*.zip' -D "$PREV" && unzip -q "$PREV"/*.zip -d "$PREV" || { echo "unit_sim: could not download $TAG" >&2; exit 1; }
+    fi
+fi
+if [ "$PREV" = none ]; then echo "unit_sim: update over the last release NOT tested (UNIT_SIM_PREV=none)"
+else
+    [ -f "$PREV/ClusterMap/enable_hook.sh" ] || { echo "unit_sim: no ClusterMap in $PREV" >&2; exit 1; }
+    PREV=$(cd "$PREV" && pwd); echo "unit_sim: updating over $(cat "$PREV/ClusterMap/scripts/package_version.txt" 2>/dev/null || basename "$PREV")"
+fi
 # profile_check for the image's own processor
 docker run --rm --platform linux/amd64 -v "$ROOT":/work:ro -v "$OUT/sim":/sim $IMG \
     sh -c 'gcc -O1 -I/work/src /work/tools/profile_check.c /work/src/profile_table.c -o /sim/profile_check' 
@@ -40,7 +59,9 @@ one() {
     if [ "$edit" = default ]; then e=; tag="$train.$win.default"
     else e=$(echo "$edit" | tr , ' '); tag="$train.$win.$(echo "$edit" | cksum | cut -c1-5)"; fi
     D=$OUT/$tag; rm -rf "$D"; mkdir -p "$D"
-    docker run --rm --platform linux/amd64 -v "$U":/unit:ro -v "$CARD":/card:ro -v "$OUT/sim":/sim:ro \
+    set --
+    if [ "$edit" = default ] && [ "$PREV" != none ]; then set -- -v "$PREV":/prev:ro; fi
+    docker run --rm --platform linux/amd64 "$@" -v "$U":/unit:ro -v "$CARD":/card:ro -v "$OUT/sim":/sim:ro \
         -v "$D":/out -e CONF_EDIT="$e" -e SIM_WIN="$win" $IMG \
         sh -c "sh /sim/make_unit.sh '$train' '$win' && sh /sim/scenarios.sh" > "$D/log.txt" 2>&1 || :
     grep -q SCENARIOS-DONE "$D/log.txt" || echo "RESULT harness FAIL did-not-finish" >> "$D/log.txt"
@@ -73,5 +94,8 @@ cat "$OUT/summary.txt"
 FAILS=$(grep -c '^    RESULT' "$OUT/summary.txt" || :)
 # The green menu scripts' exit codes, as a table that must not change unnoticed.
 for d in "$OUT"/*/codes.txt; do echo "$(basename "$(dirname "$d")") $(cat "$d")"; done > "$OUT/codes.txt"
+# Car-tested trains this could not test: ask an owner for their unit files.
+MISSING=$(awk '$1 == "train" && / map( |$)/ { print $2 }' "$ROOT/config/profiles.conf" | while read -r t; do ls -d "$UNITS/$t"* >/dev/null 2>&1 || echo "$t"; done | tr '\n' ' ')
+[ -z "$MISSING" ] || echo "unit_sim: car-tested trains with no unit files, NOT tested: $MISSING"
 echo "unit_sim: $(wc -l < "$OUT/jobs.txt" | tr -d ' ') runs, $FAILS failed check(s). Details: $OUT"
 [ "$FAILS" = 0 ]

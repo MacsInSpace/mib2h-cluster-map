@@ -2679,5 +2679,80 @@ if mount -uw "$APP_MOUNT" 2>/dev/null; then
     mount -ur "$APP_MOUNT" 2>/dev/null || true
 fi
 
+# ---- In plain words ---------------------------------------------------------
+# What went in, what did not and why, and what to do next, from what this run
+# worked out above. It only reads; tests/unit_sim checks it. Not for a setting
+# changed on the settings page. In a subshell without set -eu: everything is
+# installed by now, so a slip in here must not report a failed install (guard 25).
+if [ "$ON_UNIT" != 1 ]; then (
+    set +eu
+    # Does the map stay on a route? The jar has to be there, not only its
+    # start-up line (#24), and on Audi and Porsche it has to be the Audi build.
+    SUM_NAV=0
+    SUM_LSD="$CARD_ROOT/lsd_jar.sh"
+    if [ ! -r "$SUM_LSD" ]; then SUM_LSD=; fi
+    if [ -n "$SUM_LSD" ] && sh "$SUM_LSD" loaded NavActiveIgnore.jar; then
+        SUM_SIZE=`file_size /mnt/app/eso/hmi/lsd/jars/NavActiveIgnore.jar`
+        case "$NAVIGNORE_BUILD" in
+            Audi) if [ -n "$SUM_SIZE" ] && [ "$SUM_SIZE" = "`file_size "$NAVIGNORE_SRC"`" ]; then SUM_NAV=1; fi ;;
+            *) if [ "${SUM_SIZE:-0}" != 0 ]; then SUM_NAV=1; fi ;;
+        esac
+    elif [ -n "$SUM_LSD" ] && sh "$SUM_LSD" loaded CarPlayNavigationPatch.jar; then
+        SUM_NAV=1
+    fi
+    echo
+    echo "==================== IN PLAIN WORDS ===================="
+    echo "Firmware: $TRAIN"
+    if ! train_has "$PROFILES" "$TRAIN" map; then
+        echo "  Not on our list of tested Android Auto maps yet. Please tell us how it goes."
+    fi
+    if [ "$HOOK_ENABLE" = 0 ]; then
+        echo "Android Auto map: installed, but SWITCHED OFF (GAL_DUALSCREEN_ENABLE=0)."
+    else
+        echo "Android Auto map: installed, ${MAP_W}x${MAP_H}."
+    fi
+    if [ "$CARPLAY_OK" -eq 1 ]; then
+        echo "CarPlay map: installed."
+    else
+        echo "CarPlay map: NOT installed: $CARPLAY_WHY."
+    fi
+    if [ "$SUM_NAV" -eq 1 ]; then
+        echo "When a route starts: the map should stay."
+        case "$TRAIN" in
+            *_VWG11_*) echo "  iPhone: CarPlay may not connect with this fix (NavActiveIgnore) on your unit." ;;
+        esac
+    else
+        if [ "$HIDE_NAV" = 1 ] && [ "$CARPLAY_OK" -eq 1 ]; then
+            echo "When a route starts: the CarPlay map should stay. The Android Auto map will go."
+        else
+            echo "When a route starts: the map will go, and the car's own map or compass comes back."
+        fi
+        if [ "$NAVIGNORE_NEVER" -eq 1 ]; then
+            echo "  There is no fix for that on this firmware."
+        else
+            echo "  Fix: CLUSTERMAP_ADD_NAVIGNORE=1 in gal_dualscreen.conf, then install again."
+            echo "  It is not automatic here: read \"The map shows, then goes\" in the FAQ first."
+            case "$TRAIN" in
+                *_VWG11_*) echo "  Not with an iPhone: CarPlay may stop connecting." ;;
+            esac
+        fi
+    fi
+    if [ -z "$WZ_WHY" ] && [ -n "$SUM_LSD" ] && sh "$SUM_LSD" loaded "$WHEELZOOM_JAR"; then
+        echo "Steering-wheel zoom: on, for the CarPlay map."
+    else
+        echo "Steering-wheel zoom: not installed${WZ_WHY:+: $WZ_WHY}."
+    fi
+    echo
+    echo "WHAT TO DO NEXT"
+    echo "  1. Hold the power button for 10 seconds, until the unit restarts."
+    echo "  2. Connect the phone and open Google Maps or Waze (iPhone: Apple Maps too)."
+    if [ "$CARPLAY_OK" -eq 1 ]; then
+        echo "     iPhone, first time: Settings > General > CarPlay > your car > Forget This Car."
+    fi
+    echo "  3. Switch the cockpit to its map view with the steering-wheel buttons."
+    echo "Not working? https://github.com/mib2h/mib2h-cluster-map/issues/new/choose"
+    echo "========================================================"
+) || :; fi
+
 echo
 echo "Reboot the unit to apply it. Do not start a second GAL manually."
