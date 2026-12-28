@@ -67,7 +67,7 @@ when it needs more.
 
 | Screen | What it has |
 |---|---|
-| `ClusterMap` | Status check, install, save logs, uninstall |
+| `ClusterMap` | Status check, install, save logs, uninstall, restart the unit, hide the phone's map now / show it again |
 | `ClusterMapAndroidAuto` | Android Auto map off/on (`GAL_DUALSCREEN_ENABLE`), light / dark / headlights (`GAL_SECONDARY_UI_THEME`), picture: standard, sharper (`CLUSTERMAP_FULL_FRAME`), 720p, 1080p, hardware decoder (`GAL_PLAYER_DECODER`), keep the phone's map (`GAL_PLAYER_REASSERT`), restart the map now, map insets per cockpit view |
 | `ClusterMapCarPlay` | CarPlay map off/on (`CLUSTERMAP_CARPLAY`), what it shows (`CLUSTERMAP_CARPLAY_VIEW`), where the turn card goes (`CLUSTERMAP_CARPLAY_CARD_POSITION`), keep the map during a route (`CLUSTERMAP_CARPLAY_HIDE_NAV`). These install again from the card, then reboot; the settings page needs no card |
 | `ClusterMapSupport` | Collect files for porting, switch to turn arrows, hardware decoder check, performance figures in the log, **the [settings page](SettingsPage.md) on/off** |

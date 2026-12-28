@@ -588,6 +588,14 @@ The cockpit lost focus (player kept or stopped).
 - `event=focus.loss reason=%s player=stopped lifetime_ms=%lld failures=%u retry_ms=%lld fix=focus_control` (src/focus_ctl.c:386)
 - `event=focus.loss reason=%s player=kept failures=%u fix=focus_control` (src/focus_ctl.c:398)
 
+### `focus.owner_off`
+
+The owner hid the phone's map (green menu or settings page) or showed it again.
+
+**Check:** result=hidden: the car's own map is meant to show until result=shown or a restart.
+
+- `event=focus.owner_off result=%s fix=focus_control` (src/fc_yield.c:73)
+
 ### `focus.playback_start`
 
 Playback start seen by focus control.
@@ -667,9 +675,9 @@ The yield file asked the hook to step back (another app on the cockpit).
 
 **Check:** result=return: back to normal after the file was removed or expired.
 
-- `event=focus.yield result=start file=` (src/fc_yield.c:55)
-- `event=focus.yield result=return reason=removed after_ms=%lld fix=focus_control` (src/fc_yield.c:58)
-- `event=focus.yield result=return reason=expired untouched_ms=%lld after_ms=%lld fix=focus_control` (src/fc_yield.c:63)
+- `event=focus.yield result=start file=` (src/fc_yield.c:56)
+- `event=focus.yield result=return reason=removed after_ms=%lld fix=focus_control` (src/fc_yield.c:59)
+- `event=focus.yield result=return reason=expired untouched_ms=%lld after_ms=%lld fix=focus_control` (src/fc_yield.c:64)
 
 ### `focus.yield_cleared`
 
@@ -677,7 +685,7 @@ A stale yield file was cleared at start.
 
 **Check:** Information.
 
-- `event=focus.yield_cleared reason=hook_start fix=focus_control` (src/fc_yield.c:42)
+- `event=focus.yield_cleared reason=hook_start fix=focus_control` (src/fc_yield.c:43)
 
 ## idr
 

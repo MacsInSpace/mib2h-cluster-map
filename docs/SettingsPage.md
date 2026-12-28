@@ -42,6 +42,7 @@ Choose **Cluster map**, a group, then a setting. Picking a value saves it.
 
 | Group | Settings and buttons |
 |---|---|
+| Phone map on the cockpit | Hide the phone's map now, show it again (Android Auto and CarPlay) |
 | Android Auto | Map on/off, day/night, start-up splash, restart the map now, picture size, decoder and its check, keep the phone's map, less lag, keep the map during a route, keep the turn arrows |
 | CarPlay | Map on/off, what it shows (map, turn card), where the turn card goes, keep the map during a route, speed limit, compass, arrival time |
 | Android Auto: size and position | Map size (DPI), and moving the car and the cards down, up, right or left |

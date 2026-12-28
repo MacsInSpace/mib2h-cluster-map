@@ -36,6 +36,12 @@ for y in 01 02 03 04; do sleep 3; touch -t 2001${y}010000 "$T/clustermap.yield";
 ok "touched file: kept past its time" '[ -f "$T/clustermap.yield" ] && [ ! -f "$T/up" ]'
 sleep 14
 ok "untouched file: removed, player back" '[ ! -f "$T/clustermap.yield" ] && [ -f "$T/up" ]'
+: > "$T/clustermap.off"
+sleep 16
+ok "hidden by the owner: player stopped, no time limit" '[ -f "$T/clustermap.off" ] && [ ! -f "$T/up" ]'
+rm -f "$T/clustermap.off"
+sleep 3
+ok "shown again: player back" '[ -f "$T/up" ]'
 ok "a yield is not a player failure" '! grep -q "failed" "$T/log"'
 kill $OWNER; wait $OWNER 2>/dev/null; wait $SUP
 ok "supervisor and player end with CarPlay" '[ ! -f "$T/up" ]'
