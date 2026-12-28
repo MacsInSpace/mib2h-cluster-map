@@ -297,6 +297,13 @@ if [ -f $AW ]; then
                 if [ -f /mnt/app/eso/lib/gal_dualscreen/speed_badge_direct.mark ] || oj $oj_; then res apply.own_${o%%:*}_nothing FAIL "left behind"; else res apply.own_${o%%:*}_nothing PASS -; fi ;;
         esac
     done
+    # GAL_VC_LAYOUTS=auto: both map layouts on Audi 1440x455, off elsewhere
+    case "`cat /net/rcc/dev/shmem/version.txt`" in
+        *_AUG22_*) VL=72:3:33/74:3:20,102,101,33 ;;
+        *_AU37x_*|*_AU276_*) VL=70:3:33/72:3:33/74:3:20,102,101,33 ;;
+        *) VL=0 ;;
+    esac
+    if [ "`pv GAL_VC_LAYOUTS`" = "$VL" ]; then res conf.layouts PASS -; else res conf.layouts FAIL "`pv GAL_VC_LAYOUTS`, expected $VL"; fi
     # the roller on Audi and Porsche BAP cockpits, and the clearer spoken directions
     if [ "`pv CLUSTERMAP_CARPLAY`" != 0 ] && grep -q libcarplay_cluster /mnt/system/etc/eso/production/smartphone_integrator.json 2>/dev/null; then
         SI=/mnt/system/etc/eso/production/smartphone_integrator.json

@@ -731,8 +731,8 @@ The display manager was asked whether the cockpit map is up.
 
 **Check:** result= and detail= show what dmdt reported.
 
-- `event=kombi.dmdt result=%s detail="%s" action=watch_slog fix=focus_control` (src/vc_player_mgr.c:987)
-- `event=kombi.dmdt action=skip_early_boot uptime_ms=%lld threshold_ms=%lld action=watch_slog fix=focus_control` (src/vc_player_mgr.c:990)
+- `event=kombi.dmdt result=%s detail="%s" action=watch_slog fix=focus_control` (src/vc_player_mgr.c:988)
+- `event=kombi.dmdt action=skip_early_boot uptime_ms=%lld threshold_ms=%lld action=watch_slog fix=focus_control` (src/vc_player_mgr.c:991)
 
 ### `kombi.marker`
 
@@ -740,7 +740,7 @@ Writing the cockpit-ready marker failed.
 
 **Check:** errno=; /tmp full?
 
-- `event=kombi.marker result=write_failed errno=%d fix=focus_control` (src/vc_player_mgr.c:748)
+- `event=kombi.marker result=write_failed errno=%d fix=focus_control` (src/vc_player_mgr.c:749)
 
 ### `kombi.ready`
 
@@ -748,7 +748,7 @@ The cockpit showed its map view; the player may start.
 
 **Check:** Missing with focus.hold_wait kombi_not_ready: the cockpit never showed the map.
 
-- `event=kombi.ready source=%s detail="%s" uptime_ms=%lld fix=focus_control` (src/vc_player_mgr.c:738)
+- `event=kombi.ready source=%s detail="%s" uptime_ms=%lld fix=focus_control` (src/vc_player_mgr.c:739)
 
 ### `kombi.slog`
 
@@ -756,9 +756,9 @@ Watching the system log for the cockpit map.
 
 **Check:** unavailable/read_failed: slog not readable; falls back.
 
-- `event=kombi.slog result=unavailable errno=%d fix=focus_control` (src/vc_player_mgr.c:928)
-- `event=kombi.slog result=watching needle="%s" fix=focus_control` (src/vc_player_mgr.c:931)
-- `event=kombi.slog result=read_failed errno=%d bytes=%lu fix=focus_control` (src/vc_player_mgr.c:961)
+- `event=kombi.slog result=unavailable errno=%d fix=focus_control` (src/vc_player_mgr.c:929)
+- `event=kombi.slog result=watching needle="%s" fix=focus_control` (src/vc_player_mgr.c:932)
+- `event=kombi.slog result=read_failed errno=%d bytes=%lu fix=focus_control` (src/vc_player_mgr.c:962)
 
 ### `kombi.wait`
 
@@ -766,8 +766,8 @@ No way to see the cockpit state; the native map is kept.
 
 **Check:** no_source/no_thread: the cockpit-ready check can't run on this unit.
 
-- `event=kombi.wait result=no_source action=hold_native fix=focus_control` (src/vc_player_mgr.c:995)
-- `event=kombi.wait result=no_thread action=hold_native fix=focus_control` (src/vc_player_mgr.c:1019)
+- `event=kombi.wait result=no_source action=hold_native fix=focus_control` (src/vc_player_mgr.c:996)
+- `event=kombi.wait result=no_thread action=hold_native fix=focus_control` (src/vc_player_mgr.c:1020)
 
 ## main
 
@@ -856,11 +856,11 @@ The cockpit display was restored after a player left it.
 
 **Check:** skipped causes are normal.
 
-- `event=player.display_restore reason=%s dc=%d layouts=%d sc=%d fix=orphan_restore` (src/vc_player_mgr.c:264)
-- `event=player.display_restore reason=%s result=skipped cause=player_replaced fix=orphan_restore` (src/vc_player_mgr.c:284)
-- `event=player.display_restore reason=%s result=skipped cause=already_running fix=orphan_restore` (src/vc_player_mgr.c:305)
-- `event=player.display_restore reason=%s result=skipped cause=no_memory fix=orphan_restore` (src/vc_player_mgr.c:313)
-- `event=player.display_restore reason=%s result=skipped cause=no_thread fix=orphan_restore` (src/vc_player_mgr.c:324)
+- `event=player.display_restore reason=%s dc=%d layouts=%d sc=%d fix=orphan_restore` (src/vc_player_mgr.c:265)
+- `event=player.display_restore reason=%s result=skipped cause=player_replaced fix=orphan_restore` (src/vc_player_mgr.c:285)
+- `event=player.display_restore reason=%s result=skipped cause=already_running fix=orphan_restore` (src/vc_player_mgr.c:306)
+- `event=player.display_restore reason=%s result=skipped cause=no_memory fix=orphan_restore` (src/vc_player_mgr.c:314)
+- `event=player.display_restore reason=%s result=skipped cause=no_thread fix=orphan_restore` (src/vc_player_mgr.c:325)
 
 ### `player.exit`
 
@@ -868,8 +868,8 @@ The player exited (exit code, signal).
 
 **Check:** signal=11 or exit_code!=0: crash; read stream-player.log.
 
-- `event=player.exit pid=%ld exit_code=%d signal=%d` (src/vc_player_mgr.c:657)
-- `event=player.exit pid=%ld reason=not_waitable errno=%d` (src/vc_player_mgr.c:662)
+- `event=player.exit pid=%ld exit_code=%d signal=%d` (src/vc_player_mgr.c:658)
+- `event=player.exit pid=%ld reason=not_waitable errno=%d` (src/vc_player_mgr.c:663)
 
 ### `player.orphan_check`
 
@@ -877,10 +877,10 @@ Old players from an earlier hook were killed.
 
 **Check:** Information.
 
-- `event=player.orphan_check killed=%d match=path fix=orphan_restore` (src/vc_player_mgr.c:402)
-- `event=player.orphan_check result=skipped reason=no_slay fix=orphan_restore` (src/vc_player_mgr.c:409)
-- `event=player.orphan_check match=name reason=no_proc_exefile fix=orphan_restore` (src/vc_player_mgr.c:412)
-- `event=player.orphan_check killed=%d fix=orphan_restore` (src/vc_player_mgr.c:415)
+- `event=player.orphan_check killed=%d match=path fix=orphan_restore` (src/vc_player_mgr.c:403)
+- `event=player.orphan_check result=skipped reason=no_slay fix=orphan_restore` (src/vc_player_mgr.c:410)
+- `event=player.orphan_check match=name reason=no_proc_exefile fix=orphan_restore` (src/vc_player_mgr.c:413)
+- `event=player.orphan_check killed=%d fix=orphan_restore` (src/vc_player_mgr.c:416)
 
 ### `player.spawn`
 
@@ -889,9 +889,9 @@ The stream player was started.
 **Check:** failed binary_not_found / errno: the player binary is missing: reinstall.
 
 - `event=player.spawn note=no_dev_null errno=%d action=inherit_fds` (src/vc_player_mgr.c:149)
-- `event=player.spawn result=skipped reason=binary_not_found` (src/vc_player_mgr.c:472)
-- `event=player.spawn result=failed path=%s errno=%d method=spawn` (src/vc_player_mgr.c:535)
-- `event=player.spawn result=success path=%s pid=%ld url=%s method=spawn%s` (src/vc_player_mgr.c:541)
+- `event=player.spawn result=skipped reason=binary_not_found` (src/vc_player_mgr.c:473)
+- `event=player.spawn result=failed path=%s errno=%d method=spawn` (src/vc_player_mgr.c:536)
+- `event=player.spawn result=success path=%s pid=%ld url=%s method=spawn%s` (src/vc_player_mgr.c:542)
 
 ### `player.stop`
 
@@ -899,11 +899,11 @@ The player was stopped (SIGTERM, then SIGKILL).
 
 **Check:** unreaped: zombie player; reboot.
 
-- `event=player.stop pid=%ld action=SIGTERM grace_ms=%d` (src/vc_player_mgr.c:567)
-- `event=player.stop pid=%ld result=clean_exit elapsed_ms=%lld` (src/vc_player_mgr.c:571)
-- `event=player.stop pid=%ld result=clean_exit elapsed_ms=%d` (src/vc_player_mgr.c:579)
-- `event=player.stop pid=%ld action=SIGKILL elapsed_ms=%lld` (src/vc_player_mgr.c:587)
-- `event=player.stop result=unreaped pid=%ld` (src/vc_player_mgr.c:592)
+- `event=player.stop pid=%ld action=SIGTERM grace_ms=%d` (src/vc_player_mgr.c:568)
+- `event=player.stop pid=%ld result=clean_exit elapsed_ms=%lld` (src/vc_player_mgr.c:572)
+- `event=player.stop pid=%ld result=clean_exit elapsed_ms=%d` (src/vc_player_mgr.c:580)
+- `event=player.stop pid=%ld action=SIGKILL elapsed_ms=%lld` (src/vc_player_mgr.c:588)
+- `event=player.stop result=unreaped pid=%ld` (src/vc_player_mgr.c:593)
 
 ### `player.supervisor`
 
@@ -911,7 +911,7 @@ A hung player was killed (no acks for a long time).
 
 **Check:** Read stream-player.log for the last lines before the hang.
 
-- `event=player.supervisor action=kill_hung_player ack_silence_ms=%ld pid=%ld` (src/vc_player_mgr.c:698)
+- `event=player.supervisor action=kill_hung_player ack_silence_ms=%ld pid=%ld` (src/vc_player_mgr.c:699)
 
 ## primary
 

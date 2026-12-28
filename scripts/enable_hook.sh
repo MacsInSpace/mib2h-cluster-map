@@ -1066,6 +1066,29 @@ if [ "$CAR_CONTEXT" != 70 ] &&
         echo "WARNING: could not set GAL_VC_CONTEXT=$CAR_CONTEXT; set it in gal_dualscreen.conf." >&2
     fi
 fi
+# GAL_VC_LAYOUTS=auto (the shipped value): on a make line with "mapviews" the
+# phone's map goes in every layout that shows the car's own map, so it is still
+# there after reversing, parking or an Audi route (#291, #232). Each gets its
+# stock windows back. Only with the make line's own context: an owner's
+# GAL_VC_CONTEXT, or their own GAL_VC_LAYOUTS line, is kept. 0 = off.
+if grep -q '^GAL_VC_LAYOUTS=auto[ 	]*$' "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null; then
+    VC_VIEWS=0
+    if [ "${CAR_MAPVIEWS:-0}" = 1 ] &&
+       grep -q "^GAL_VC_CONTEXT=$CAR_CONTEXT[ 	]*\$" "$PRELOAD_WRITE_DIR/gal_dualscreen.conf"; then
+        VC_VIEWS="72:3:33/74:3:20,102,101,33"
+        if [ "$CAR_CONTEXT" != 72 ]; then VC_VIEWS="$CAR_CONTEXT:3:33/$VC_VIEWS"; fi
+    fi
+    if sed "s|^GAL_VC_LAYOUTS=auto[ 	]*\$|GAL_VC_LAYOUTS=$VC_VIEWS|" "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" \
+           > "$PRELOAD_WRITE_DIR/gal_dualscreen.conf.new" &&
+       mv "$PRELOAD_WRITE_DIR/gal_dualscreen.conf.new" "$PRELOAD_WRITE_DIR/gal_dualscreen.conf"; then
+        if [ "$VC_VIEWS" != 0 ]; then
+            echo "Cockpit layouts: $VC_VIEWS (the phone's map also stays after reversing; GAL_VC_LAYOUTS=0 turns it off)"
+        fi
+    else
+        rm -f "$PRELOAD_WRITE_DIR/gal_dualscreen.conf.new"
+        echo "WARNING: could not fill in GAL_VC_LAYOUTS; only layout $CAR_CONTEXT is used." >&2
+    fi
+fi
 [ "$CONF_DPI" = auto ] && echo "Map DPI: $CAR_DPI ($AUTO_FROM)" || echo "Map DPI: ${CONF_DPI:-built-in} (from gal_dualscreen.conf)"
 [ "$CONF_INSETS" = auto ] && echo "Map insets: $CAR_INSETS ($AUTO_FROM)" || echo "Map insets: ${CONF_INSETS:-built-in} (from gal_dualscreen.conf)"
 # The DPI the hook will actually use, for the summary. --dpi goes into the

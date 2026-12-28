@@ -380,6 +380,8 @@ package() {
   # The cockpit picture's brightness for the touchpad cursor (player/picture.h).
   c++ -std=c++11 -O1 "$ROOT/tests/cursor_picture_test.cc" -o "$ROOT/build/cursor_picture_test" &&
      "$ROOT/build/cursor_picture_test" >/dev/null || { echo "REJECTED: tests/cursor_picture_test.cc failed"; exit 1; }
+  c++ -std=c++11 -O1 -Wall -Werror "$ROOT/tests/hd_retry_test.cc" -o "$ROOT/build/hd_retry_test" &&
+     "$ROOT/build/hd_retry_test" >/dev/null || { echo "REJECTED: tests/hd_retry_test.cc failed"; exit 1; }
   cc -O1 -I "$ROOT/carplay" "$ROOT/tests/nav_voice_test.c" -o "$ROOT/build/nav_voice_test" &&
      "$ROOT/build/nav_voice_test" >/dev/null || { echo "REJECTED: tests/nav_voice_test.c failed"; exit 1; }
   bad=$(perl -ne 'if (/\r|[^\x00-\x7F]/) { print "$ARGV\n"; close ARGV }' "$D"/*.sh "$D"/scripts/*.sh "$D"/GEM/*.sh "$D"/final/*.sh "$D"/carplay/*.sh "$S"/Custom/GreenMenu/*.esd "$D"/gal_dualscreen.conf | sort -u)

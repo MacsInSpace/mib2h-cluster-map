@@ -214,7 +214,8 @@ static int restore_layouts_sync(char *envp[])
     int done = 0;
 
     if (spec == NULL || *spec == '\0' || strlen(spec) >= sizeof buf ||
-        strspn(spec, "0123456789,:/") != strlen(spec))
+        strspn(spec, "0123456789,:/") != strlen(spec) ||
+        strchr(spec, ':') == NULL)   /* 0: off */
         return -1;
     memcpy(buf, spec, strlen(spec) + 1u);
     for (entry = strtok_r(buf, "/", &save); entry != NULL; entry = strtok_r(NULL, "/", &save)) {

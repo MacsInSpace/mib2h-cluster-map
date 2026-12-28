@@ -17,6 +17,7 @@ VW	MHI2_ER_VWG11_S2125	Passat B8, original firmware	update	update	Update to `K33
 VW	MHI2_ER_VWG11_K2158	8 in screen, older firmware	update	update	Update to `K3342` first
 VW	MHI2_JP_VW48x_P0953	Japan	trial	unknown	#37
 VW	MHI2_JP_VW48x_P1001	Arteon (Japan)	-	unknown	#317
+VW	MHI2_TW_VW48x_P1101	Tiguan (Taiwan)	-	unknown	#350
 VW	MHI2_CN_VW48x_P1102	China	-	unknown	
 VW	MHI2_CN_VW48x_P0841	China	expected	expected	
 VW	MHI2_CN_VW48x_P0627	China	unknown	-	

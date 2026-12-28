@@ -153,7 +153,7 @@ if [ "$CONFIG_HOOKED" -eq 1 ]; then
     VC_LAYOUTS=
     for f in "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" "$CARD_ROOT/gal_dualscreen.conf"; do
         [ -r "$f" ] || continue
-        VC_LAYOUTS=`sed -n "s|^GAL_VC_LAYOUTS=\([0-9,:/]*\)[ 	]*\r*$|\1|p" "$f" 2>/dev/null | tail -1`
+        VC_LAYOUTS=`sed -n "s|^GAL_VC_LAYOUTS=\([0-9][0-9,:/]*:[0-9,:/]*\)[ 	]*\r*$|\1|p" "$f" 2>/dev/null | tail -1`
         if [ -n "$VC_LAYOUTS" ]; then break; fi
     done
     restore_layout()

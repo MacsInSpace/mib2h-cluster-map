@@ -39,6 +39,7 @@ switching on: see [Features](Features.md).
 | `MHI2_ER_VWG11_K2158` | 8 in screen, older firmware | Update first | Update first |  |  | Update to `K3342` first |
 | `MHI2_JP_VW48x_P0953` | Japan | Trial | Not known | Needs a setting |  | [#37](https://github.com/mib2h/mib2h-cluster-map/issues/37) |
 | `MHI2_JP_VW48x_P1001` | Arteon (Japan) | **Works** | Not known | Yes |  | [#317](https://github.com/mib2h/mib2h-cluster-map/issues/317) |
+| `MHI2_TW_VW48x_P1101` | Tiguan (Taiwan) | **Works** | Not known | Yes | track and turn info | [#350](https://github.com/mib2h/mib2h-cluster-map/issues/350) |
 | `MHI2_CN_VW48x_P1102` | China | Should work | Not known | Needs a setting |  |  |
 | `MHI2_CN_VW48x_P0841` | China | Should work | Should work | Needs a setting |  |  |
 | `MHI2_CN_VW48x_P0627` | China | Not known | Should work | Needs a setting |  |  |

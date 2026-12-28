@@ -331,7 +331,11 @@ and it costs processor time. Use one or the other; both take precedence over
 <summary><code>CLUSTERMAP_HD_RECOVERY</code>: when 720p/1080p decoding fails (shipped: <code>nextboot</code>)</summary>
 
 Every mode first retries once. On a second failure: `stock` goes back to the
-car's own map until the next reboot; `nextboot` does that, and the phone's
+car's own map until the next reboot. `nextboot`: if it happens in the map's first two
+minutes, the player tries again by itself after 30 seconds, then after 1, 2 and
+4 minutes, so a map that failed because Waze started offline comes back without
+unplugging (#354). If the fifth attempt fails too, or it happens later in the
+drive, the car's map stays, and the phone's
 next connection (plugging it in again, or the next boot) runs one size
 smaller (1080p > 720p > 800×480), once; after that the chosen size is tried
 again. `restart` restarts Android Auto straight away one size smaller (the
@@ -1072,7 +1076,15 @@ TT 8S has no window 33, so the log stays at
 </details>
 
 <details>
-<summary><code>GAL_VC_LAYOUTS</code>: the map in more than one context (shipped: off)</summary>
+<summary><code>GAL_VC_LAYOUTS</code>: the map in more than one context (shipped: auto)</summary>
+
+`auto` is on for Audi 1440×455 cockpits (A3, A4, A5, Q2, Q5, Q7), which show
+their own map in two layouts. Reversing, the parking sensors or an Audi route
+can bring the cockpit back in the other one, and then the car's map was there
+instead of the phone's (#291, #232). With `auto` the phone's map is in both,
+and the car's own windows come back when it stops. During an Audi route you
+therefore keep the phone's map; hide it to see Audi's. `0` turns it off. On
+every other car `auto` does nothing. Car-tested on one A4 (`K3346`).
 
 For a car whose own map is in more than one context. Entries are separated
 by `/`, each `context:windows to show:windows to put back`. The player, the

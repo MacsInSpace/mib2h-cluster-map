@@ -372,5 +372,19 @@ for f in `sed -n 's/^OWN_FEATURES="\(.*\)"$/\1/p' scripts/enable_hook.sh`; do
         bad "disable_hook.sh does not take out ${f##*:} (guard 28)"
 done
 
+# 29. Audi 1440x455 cockpits show their own map in two layouts, 72 and 74; the
+#     phone's map must be in both, and 74 must get all its windows back, or
+#     Audi's route arrows stay away until a restart (#291, #232).
+grep -q 'VC_VIEWS="72:3:33/74:3:20,102,101,33"' scripts/enable_hook.sh ||
+    bad "GAL_VC_LAYOUTS=auto no longer covers 72 and 74 with their stock windows (guard 29)"
+grep -q '^GAL_VC_LAYOUTS=auto$' config/gal_dualscreen.conf ||
+    bad "config/gal_dualscreen.conf must ship GAL_VC_LAYOUTS=auto (guard 29)"
+# 30. One decoder failure must not cost the map until a restart (#354): the
+#     player waits and tries again, and hook and player agree on how often.
+grep -q 'hd_retry_left(&hdFailed' player/opengl_gpu.cc ||
+    bad "the player no longer tries again after a decoder failure (guard 30)"
+R=`sed -n 's/^#define HD_RETRY_MAX \([0-9]*\)u.*/\1/p' player/hd_retry.h`; L=`sed -n 's/^#define FC_SPAWN_LIMIT *\([0-9]*\)u.*/\1/p' src/focus_ctl.c`
+[ "${R:-9}" -lt "${L:-0}" ] || bad "HD_RETRY_MAX must stay below FC_SPAWN_LIMIT, or the hook stops the tries (guard 30)"
+
 [ $FAIL = 0 ] && echo "regression guards ok"
 exit $FAIL
