@@ -1,8 +1,8 @@
-# mib-settings jars this card may carry: sha256, kind/name. Built from mib-settings 5eae255 (vw) and
+# mib-settings jars this card may carry: sha256, kind/name. Built from mib-settings 20e8f72 (vw) and
 # c26bca8 (audi, unchanged since) with jxe2jar 9eeb45bb conversions of each train's own lsd.jxe, 2026-12-28.
-a6c5b91ecc8ce24375dedda047ab03d30f97210db8460ead3cbbf770d2bedc8b  vw/MibSettings-p3659.jar
-d3a92f44e1c8a7417082cf555d0aa946f566e8ac9f8098e15c74a66b15c528fd  vw/MibSettings-vwg11.jar
-b44515d542be6f68d8581600793a911f3a552f974b41443ef27901079db5db4a  vw/MibSettings.jar
+53e3a3fc90cf405beb12292fc7a7202e8ea6625f2ac19ec525527573155708f4  vw/MibSettings-p3659.jar
+61c642672c28f0e4078050896ba3841da8745f49bfbd63d8388a942fbf051b0c  vw/MibSettings-vwg11.jar
+88a725590f9cf546a019d858e808515c5efc295b2f1b9d33f8f030709efc405f  vw/MibSettings.jar
 9a94abd2e1345258fd95872356af42aa8ceca39071cbefa78d8dc7ed9636404b  audi/MibSettings-k0730.jar
 33ca6d8ff95f1db7b3dcd7f570ea108ffc7c18a3d363addb6fa3b8bba6c4a434  audi/MibSettings-k2156.jar
 2499a18a45a0b72668e1b426b9e64f5d884773f620bbbbe209ddf2dec3a5f942  audi/MibSettings-k3346.jar
