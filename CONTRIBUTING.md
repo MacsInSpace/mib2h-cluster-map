@@ -38,11 +38,14 @@ there for exactly that.
 
 ## Forks and pull requests
 
-Work in your own fork. When something works on your car, open a pull request:
-**fixes and new cars against `main`, new features against `next`.** Fix releases
-usually come every second Saturday, when there is something to fix. Features are
-collected and tested on `next`. They go to `main`, for a bigger release now and
-then, once they have worked in cars.
+Work in your own fork. When something works on your car, open a pull request
+**against `next`**, whatever it is: a fix, a new car or a feature. GitHub
+suggests `main`, so please change that. Already working on something for `main`?
+That's fine, send it there.
+
+Everything is tested on `next` first. Fixes and new cars move on to `main` for the
+next fix release, usually every second Saturday. Features follow once they have
+worked in three cars.
 
 - **One topic per pull request** (a firmware profile, a fix, a doc change).
 - **Say what car it ran on:** make, firmware train, what you tested (map up,
