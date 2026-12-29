@@ -390,5 +390,12 @@ grep -q 'hd_retry_left(&hdFailed' player/opengl_gpu.cc ||
 R=`sed -n 's/^#define HD_RETRY_MAX \([0-9]*\)u.*/\1/p' player/hd_retry.h`; L=`sed -n 's/^#define FC_SPAWN_LIMIT *\([0-9]*\)u.*/\1/p' src/focus_ctl.c`
 [ "${R:-9}" -lt "${L:-0}" ] || bad "HD_RETRY_MAX must stay below FC_SPAWN_LIMIT, or the hook stops the tries (guard 30)"
 
+# 31. Telegram: only our public channel and chat may be named. Any other link
+#     may be the invitation to the contributors' private group.
+if git rev-parse --git-dir > /dev/null 2>&1; then
+    git grep -nIE 't\.me/' -- . ':!tests' | sed -E 's#t\.me/(mib2h|MIB2Htalk)([^A-Za-z0-9_+/]|$)#\2#g' |
+        grep -E 't\.me/' && bad "a Telegram link that is not our public channel or chat (guard 31)"
+fi
+
 [ $FAIL = 0 ] && echo "regression guards ok"
 exit $FAIL
