@@ -31,4 +31,5 @@ echo "feature flag: stock $STOCK, ours $OURS"
 [ "$STOCK" = 72 ] && [ "$OURS" = 72 ] || { echo "SEATWHEELZOOM_FLAG_MISMATCH"; exit 1; }
 
 WHEELZOOM_CHECK_JAR="$JAR" "$ROOT/tests/vwwheelzoom_check.sh" "$1"
+WHEELZOOM_TEST_FLAG=72 "$ROOT/tests/vwwheelzoom_logic_test.sh" "$JAR"
 echo SEATWHEELZOOM_OK

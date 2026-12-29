@@ -119,4 +119,4 @@ for f in "$STATE" "$PID"; do
     [ ! -e "$f" ] || { echo "FAIL  $f exists here; the test needs it absent"; rm -rf "$T"; exit 1; }
 done
 trap 'rm -rf "$T"; rm -f "$STATE" "$PID"' EXIT
-java "$T/Run.java" "$T/fakes" "$JAR" "$STATE" "$PID"
+java -Dwheelzoom.flag="${WHEELZOOM_TEST_FLAG:-71}" "$T/Run.java" "$T/fakes" "$JAR" "$STATE" "$PID"
