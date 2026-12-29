@@ -177,6 +177,10 @@ that repository; here only the pinned build moves (`thirdparty/mib-settings/PINS
   installer offers it.
 - Only the jars listed in `scripts/lsd_jar.sh` may be prepended to an
   `lsd.sh`; prepending puts a jar ahead of the car's own classes.
+- `scripts/lsd_jar.sh`, `scripts/safety_net.sh` and their tests are the same
+  files as in mib2h-wireless: change both. The safety net leaves every added
+  jar out of the next start when the menu didn't come up. Our installer
+  doesn't put it in yet.
 - A class that replaces one of the car's must still work when your other
   jars are not loaded: call into them by reflection or inside
   `try { } catch (Throwable t) { }`. A missing class is an `Error`, which

@@ -34,6 +34,8 @@ jobs:
         run: sh tests/carplay_yield_test.sh
       - name: Hide the phone's map now, show it again
         run: sh tests/map_hide_test.sh
+      - name: Safety net for the menu's start (same files as in mib2h-wireless; not in the package yet)
+        run: bash tests/safety_net_test.sh
       - name: Regression guards (tests/regression_guards.sh)
         run: sh tests/regression_guards.sh
       - name: Firmware batch self-test (tests/fw_batch_test.py, fake gal files)
