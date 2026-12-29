@@ -2219,6 +2219,7 @@ if [ "$BAPZOOM_FITS" = 1 ] && [ -z "$WZ_NAME" ]; then
     fi
 fi
 WZ_WHY=
+WZ_LOST=0
 if [ "$WZ" = 0 ]; then
     WZ_WHY="turned off (CLUSTERMAP_CARPLAY_WHEEL_ZOOM=0)"
 elif [ "$CARPLAY_OK" -ne 1 ]; then
@@ -2283,6 +2284,16 @@ else
     case "$TRAIN" in
         *_AU57x_*|*_AU*|*_POG*|*_SKG13_P4526|*_VWG13_P4521*|*_SEG11_K4522*|*_VW48x_P1102*) echo "CarPlay map: steering-wheel zoom not installed, $WZ_WHY." ;;
     esac
+    # The wheel keys, the media tab's text and the TEL key are in the same jar.
+    # On K3663 the "On by default" line above has just named them, so an owner
+    # with Android Auto only looks for a title that can't come.
+    if [ "$WZ_NAME" = wheelzoom ] &&
+       grep -q -e '^CLUSTERMAP_WHEEL_KEYS=[lr]' -e '^CLUSTERMAP_MEDIA_TEXT_TAB=1' \
+           -e '^CLUSTERMAP_MEDIA_TEXT_ROWS=1' -e '^CLUSTERMAP_MEDIA_TEXT_HEADER=1' \
+           -e '^CLUSTERMAP_TEL_KEY=[ls]' "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null; then
+        WZ_LOST=1
+        echo "Wheel keys, media tab text, TEL key: not installed either, they are in the steering-wheel zoom jar. Their settings do nothing without it."
+    fi
 fi
 
 # ---- The package's own Java features ----------------------------------------
@@ -2869,6 +2880,7 @@ if [ "$ON_UNIT" != 1 ]; then (
         echo "Steering-wheel zoom: on, for the CarPlay map."
     else
         echo "Steering-wheel zoom: not installed${WZ_WHY:+: $WZ_WHY}."
+        if [ "$WZ_LOST" -eq 1 ]; then echo "  Nor the wheel keys, the song title in the media tab and the TEL key: they come with it."; fi
     fi
     echo
     echo "WHAT TO DO NEXT"
