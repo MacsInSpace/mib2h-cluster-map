@@ -36,8 +36,9 @@ import java.lang.reflect.Proxy;
  *   seq kind value full consumption consumptionUnit altitude seq
  * kind 0 none, 1 boost (1/100 bar), 2 boost (percent), 3 power (kW), 4 torque
  * (Nm), 5 consumption right now (l/100 km in tenths), 6 the same while standing
- * (litres an hour in tenths); full = the bar's end (consumption: the highest of
- * the last 2 minutes that lasted 5 seconds, 20 to 40); consumption in tenths; altitude in metres, in
+ * (litres an hour in tenths), 7 as 5 but only estimated, nothing measured yet;
+ * full = the bar's end (consumption: the highest of the last 2 minutes that
+ * lasted 5 seconds, 20 to 40); consumption in tenths; altitude in metres, in
  * steps of ALT_STEP; NONE = not known.
  * Written when it changes, at most every TICK_MS, and every BEAT_MS anyway.
  *
@@ -55,9 +56,9 @@ public final class CarData implements InvocationHandler, Runnable {
     private static final long SENT_MS = 10000L;         // the car's own consumption right now gone for so long: the chart's
     private static final long LOG_MAX = 1048576L, CONF_MS = 10000L, TICK_MS = 100L, BEAT_MS = 2000L, NOW_LOG_MS = 2000L;
     static final int NONE = -99999;
-    static final int BOOST = 1, BOOST_PERCENT = 2, POWER = 3, TORQUE = 4, NOW = 5, HOUR = 6;
+    static final int BOOST = 1, BOOST_PERCENT = 2, POWER = 3, TORQUE = 4, NOW = 5, HOUR = 6, ABOUT = 7;
     private static final String[] KINDS = {"none", "boost (bar)", "boost (percent)", "power (kW)", "torque (Nm)",
-            "consumption right now", "consumption right now"};
+            "consumption right now", "consumption right now", "consumption right now"};
     private static final int VALID = 1;
     private static final int NOW_FULL = 200, NOW_MOST = 400;    // the bar's end: 20 l/100 km, at most 40
     private static final long PART_MS = 10000L, STORED_MS = 5000L, HELD_MS = 5000L;     // the highest of each 10 s, for the last 2 minutes; only what lasted HELD_MS
@@ -463,7 +464,7 @@ public final class CarData implements InvocationHandler, Runnable {
 
     /* The bar's value: the one asked for, once the car really sends it. */
     private int pick(boolean own) {
-        if ("auto".equals(want)) return !nowKnown ? 0 : (own ? sentHour : chart.standing()) ? HOUR : NOW;
+        if ("auto".equals(want)) return !nowKnown ? 0 : (own ? sentHour : chart.standing()) ? HOUR : !own && chart.estimated() ? ABOUT : NOW;
         if ("boost".equals(want)) {
             if (moved[BOOST]) return BOOST;
             if (moved[BOOST_PERCENT]) return BOOST_PERCENT;
@@ -523,7 +524,7 @@ public final class CarData implements InvocationHandler, Runnable {
         int scale = k == BOOST ? 100 : 1;
         return new StringBuffer(64).append(k).append(' ')
                 .append(k == 0 ? NONE : k >= NOW ? used : Math.round(value[k] * scale)).append(' ')
-                .append(k == 0 ? NONE : k >= NOW ? end(k == NOW && (own || chart.rolling()) ? used : 0, now) : Math.round(full(k) * scale)).append(' ')
+                .append(k == 0 ? NONE : k >= NOW ? end(k != HOUR && (own || chart.rolling()) ? used : 0, now) : Math.round(full(k) * scale)).append(' ')
                 .append(fuel).append(' ').append(unit).append(' ').append(altitude).toString();
     }
 
@@ -533,7 +534,7 @@ public final class CarData implements InvocationHandler, Runnable {
         nowLogAt = now;
         int t = chart.tenths(now);
         log(new StringBuffer(64).append("chart ").append(chart.in(now)).append(" -> ")
-                .append(t == NONE ? "-" : String.valueOf(t / 10f)).append(chart.standing() ? " l/h" : "").append(chart.guessed() && t != NONE ? " guessed" : "").append(" of ").append(endNow / 10).toString());
+                .append(t == NONE ? "-" : String.valueOf(t / 10f)).append(chart.standing() ? " l/h" : "").append(t == NONE ? "" : chart.estimated() ? " estimated" : chart.guessed() ? " guessed" : "").append(" of ").append(endNow / 10).toString());
     }
 
     private void write(long now) throws Exception {

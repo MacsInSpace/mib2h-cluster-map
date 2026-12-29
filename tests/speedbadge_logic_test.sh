@@ -217,7 +217,9 @@ public class Run {
         Method speed = c.getDeclaredMethod("speed", float.class, long.class), bar = c.getDeclaredMethod("bar", float.class, long.class),
                 average = c.getDeclaredMethod("average", float.class, long.class), tenths = c.getDeclaredMethod("tenths", long.class),
                 trip = c.getDeclaredMethod("trip", long.class);
-        for (Method m : new Method[] {speed, bar, average, tenths, trip}) m.setAccessible(true);
+        Method estimated = c.getDeclaredMethod("estimated");
+        int about = 0;
+        for (Method m : new Method[] {speed, bar, average, tenths, trip, estimated}) m.setAccessible(true);
         java.util.Random dice = new java.util.Random(1);
         double km = 0, litres = 0, all = 0, v = 0, use = 8, off = 0, worst = 0;
         int seen = 0, blank = 0, bad = 0, stood = 0, idle = 0, early = 0, still = 0, far = 0;
@@ -252,7 +254,11 @@ public class Run {
             double sent = from + (Math.min(a, 655.34) - from) * part * part;      // it never starts above 20
             if (i % 5 == 2 + dice.nextInt(2) && a > 0) average.invoke(f, Math.round(sent * 100) / 100f, t);
             int got = (Integer) tenths.invoke(f, t);
-            if (i <= 3000 && got != -99999) early++;
+            if (i <= 3000 && got != -99999) {               // nothing measured yet: only rolling, and said to be so
+                if ((Boolean) estimated.invoke(f)) about++;
+                else early++;
+            }
+            if (i > 3600 && (Boolean) estimated.invoke(f)) early++;
             if (i > 3600 && got == -99999) blank++;         // from then on there is always a number
             if (i <= 3000 || in < 450) continue;            // the first bar's age is not known; 25 s and the first metres
             still = v < 1 ? still + 1 : 0;
@@ -282,9 +288,40 @@ public class Run {
         System.out.println("      " + what + ": all of it " + own + ", really " + Math.round(whole * 100) / 100.0);
         check("a drive, " + what + ": its own average", Math.abs(own - whole) < 0.2, true);
         check("a drive, " + what + ": right to 1.5 l/100 km in 85 of 100, to 4 in 95", seen > 8000 && bad < seen * 15 / 100 && far < seen * 5 / 100, true);
-        check("a drive, " + what + ": nothing before it can be known", early, 0);
+        check("a drive, " + what + ": before it can be known an estimate, and after it none", early == 0 && about > 2000, true);
         check("a drive, " + what + ": a litre an hour while standing", stood > 100 && idle > stood * 8 / 10, true);
         check("a drive, " + what + ": always a number once a bar has begun", blank, 0);
+    }
+
+    /* The unit starts on the way: an estimate, without a leap from the first speed (0), none
+       standing, and none for good from a car whose chart never begins a bar. */
+    static void cold(Class<?> fn) throws Exception {
+        Constructor<?> make = fn.getDeclaredConstructor();
+        make.setAccessible(true);
+        Object f = make.newInstance();
+        Method speed = fn.getDeclaredMethod("speed", float.class, long.class), value = fn.getDeclaredMethod("average", float.class, long.class);
+        Method tenths = fn.getDeclaredMethod("tenths", long.class), estimated = fn.getDeclaredMethod("estimated");
+        for (Method m : new Method[] {speed, value, tenths, estimated}) m.setAccessible(true);
+        speed.invoke(f, 0f, 4999000L);
+        speed.invoke(f, 54f, 5000000L);
+        check("the unit starts on the way, no chart yet: nothing", tenths.invoke(f, 5000000L), -99999);
+        int most = 0, none = 0, stood = 0, late = 0;
+        for (int i = 0; i < 4500; i++) {
+            long now = 5000000L + i * 100L;
+            float v = i >= 600 && i < 800 ? 0f : 54f;
+            if (i % 10 == 0) speed.invoke(f, v, now);
+            if (i % 5 == 0) value.invoke(f, 20f - i / 1000f, now);
+            int got = (Integer) tenths.invoke(f, now);
+            if (i < 600) {
+                most = Math.max(most, got);
+                if (got == -99999 || !(Boolean) estimated.invoke(f)) none++;
+            }
+            if (i >= 610 && i < 800 && got != -99999) stood++;
+            if (i > 3500 && got != -99999) late++;
+        }
+        check("the unit starts on the way: an estimate at once, steady speed as such", none == 0 && most > 30 && most < 100, true);
+        check("none standing", stood, 0);
+        check("no bar ever: not for good", late, 0);
     }
 
     /* A chart that does not fade: nothing instead of a wrong number, the average still right;
@@ -596,6 +633,19 @@ public class Run {
         check("once it changes: the car's own", line(nowData).toString().startsWith("5 110 "), true);
         nowFuel.consumptionValue = 8f;
         strange(jar.loadClass("local.clustermap.FuelNow"));
+        cold(jar.loadClass("local.clustermap.FuelNow"));
+        // Rolling before anything is measured: said to be an estimate.
+        nowData = carData(cd, "auto");
+        going.vehicleSpeed.speedValue = 0f;
+        send(nowData, "updateDynamicVehicleInfoHighFrequent", going, 1);
+        going.vehicleSpeed.speedValue = 50f;
+        send(nowData, "updateDynamicVehicleInfoHighFrequent", going, 1);
+        nowFuel.consumptionUnit = 1;
+        nowFuel.consumptionValue = 1920f;
+        send(nowData, "updateBCStatisticsTimeCurrentPeriodAC1", nowFuel, 1);
+        check("an estimate: its own kind", line(nowData), "7 60 200" + rest);
+        nowFuel.consumptionUnit = 0;
+        nowFuel.consumptionValue = 8f;
         // The bar's end: the highest of the last 2 minutes, 20 to 40.
         nowData = carData(cd, "auto");
         Method lineAt = cd.getDeclaredMethod("line", long.class);

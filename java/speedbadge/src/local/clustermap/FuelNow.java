@@ -27,6 +27,8 @@ package local.clustermap;
  *    neither its age nor its distance is known. But a value that jumps up is
  *    a new start of the chart, without a fade, from there on;
  *  - in the first metres after that.
+ * Rolling, the bare guess stands in there (estimated()): the player shows it as
+ * "about". Over 10 seconds half of them are within 1.2 to 2.9 l/100 km (four drives).
  *
  * Moving off, a second's fuel has hardly any way to be spread over (99.9 at
  * every light), and rolling to a stop the engine idles again below some
@@ -59,6 +61,7 @@ final class FuelNow {
        stop, ROLLING_M else, all of it below SLOW. */
     private static final double METRES = 10, ROLLING_M = 5, SLOW = 15, FAST = 30;
     private static final double START_M = 40;  // and after a stop for so many metres, less and less
+    private static final double LEAP = 25;      // km/h from one speed to the next: no car does that
     private static final double SURE = 3;       // half steps of the value to be used in all before rolling without fuel is over
     private static final double MOST_LPH = 150, MOST_VALUE = 655.35, OFF_BY = 0.1, STEP = 0.0015;
                                                         // OFF_BY: l/100 km, the value's rounding; the A6 fades in steps of 0.001
@@ -88,6 +91,7 @@ final class FuelNow {
         move(now);
         float old = speed;
         speed = v >= 0f && v < 400f ? v : 0f;
+        if (spokeAt == 0 || Math.abs(speed - old) > LEAP) slow = speed;     // the unit started on the way: it did not speed up
         /* it comes once a second, so half of the change was already driven */
         if (spokeAt != 0 && now > spokeAt && now - spokeAt <= 1500L) dist += (speed - old) * (now - spokeAt) / 7200000.0;
         spokeAt = now;
@@ -171,8 +175,11 @@ final class FuelNow {
         guessed = hour < 0;
         if (guessed) {
             hour = bridge(now);
+            cold = hour < 0 && cold(now);
+            if (cold) hour = gain() < LOSS && speed > 20 ? 0 : guess();
             if (hour < 0) return NONE;
         } else {
+            cold = false;
             v = Math.max(way, STANDING);
             off += (hour - guess() - off) * 0.1;
             lastly = hour;
@@ -203,7 +210,19 @@ final class FuelNow {
         return guessed;
     }
 
-    private boolean guessed;
+    /** Whether it was a guess with nothing measured before it: only about right. */
+    synchronized boolean estimated() {
+        return guessed && cold;
+    }
+
+    /* Rolling, and the first measured value is still to come, from a car that sends the
+       chart: the first bar change is due by then. */
+    private boolean cold(long now) {
+        return knownAt == 0 && value >= 0f && !strange && !standing && now - firstAt < BAR_MS + LATE_MS + START_MS;
+    }
+
+    private boolean guessed, cold;
+    private long firstAt;               // when anything came first
     private long shownAt;
     private double rolled;              // litres in this bar when rolling without fuel began
     private double sinceStop = START_M; // metres
@@ -315,10 +334,12 @@ final class FuelNow {
 
     private void move(long now) {
         long dt = now - movedAt;
+        if (movedAt == 0) firstAt = now;
         if (movedAt != 0 && (dt < 0 || dt > GAP_MS)) {      // the unit's clock was set
             barAt += dt;
             stoodAt += dt;
             if (knownAt != 0) knownAt += dt;
+            firstAt += dt;
             n = from = 0;
         } else if (movedAt != 0) {
             dist += speed * dt / 3600000.0;

@@ -85,9 +85,10 @@ static const CarPlace kCarPlaces[] = {
 
 /* What CarData says; kind 0 none, 1 boost 1/100 bar, 2 percent, 3 kW, 4 Nm,
  * 5 consumption right now, l/100 km in tenths, 6 the same while standing, l/h
- * in tenths; altitude in metres. */
+ * in tenths, 7 as 5 but only estimated; altitude in metres. */
 #define CAR_NOW 5
 #define CAR_HOUR 6
+#define CAR_ABOUT 7
 struct CarValues { int kind, value, full, fuel, fuelUnit, altitude; };
 static const CarValues kCarNothing = { 0, CAR_NONE, CAR_NONE, CAR_NONE, 0, CAR_NONE };
 static const CarValues kCarSample = { CAR_NOW, 58, 200, 74, 0, 185 };
@@ -369,7 +370,7 @@ static void car_read(uint64_t nowUs) {
     int got = fscanf(f, "%d %d %d %d %d %d %d %d", &first, &v.kind, &v.value, &v.full, &v.fuel, &v.fuelUnit,
                      &v.altitude, &last);
     fclose(f);
-    if (got != 8 || first != last || v.kind < 0 || v.kind > CAR_HOUR) return;   /* half written: keep the last */
+    if (got != 8 || first != last || v.kind < 0 || v.kind > CAR_ABOUT) return;   /* half written: keep the last */
     if (!had || (v.kind != g_car.kind && (v.kind < CAR_NOW || g_car.kind < CAR_NOW)) || (v.fuel == CAR_NONE) != (g_car.fuel == CAR_NONE) ||
         (v.altitude == CAR_NONE) != (g_car.altitude == CAR_NONE))
         LOG("car data: bar kind %d (%d of %d), average consumption %d/10 unit %d, altitude %d m (%d = not sent)",
@@ -529,10 +530,12 @@ static float car_far_value(int tenths, int unit) {
     return v < per / 99.0f ? 99.0f : per / v;
 }
 
-/* l/100 km in tenths, as text in the unit the average has (above). */
-static void car_now_text(char* out, size_t n, int tenths, int unit) {
+/* l/100 km in tenths, as text in the unit the average has (above); an estimate
+ * with "~", from 10 on in whole ones: it is no better, and it has to fit. */
+static void car_now_text(char* out, size_t n, int tenths, int unit, bool about = false) {
     const float v = car_far(unit) > 0.0f ? car_far_value(tenths, unit) : tenths / 10.0f;
-    snprintf(out, n, car_far(unit) > 0.0f && v >= 99.0f ? "%.0f" : "%.1f", v);
+    const bool whole = about ? v >= 9.95f : car_far(unit) > 0.0f && v >= 99.0f;
+    snprintf(out, n, "%s%.*f", about ? "~" : "", whole ? 0 : 1, v);
 }
 
 /* After the video, before the swap. */
@@ -580,7 +583,9 @@ static void car_draw(int winW, int winH, uint64_t nowUs) {
 
     CarValues v = g_car;
     const bool hour = v.kind == CAR_HOUR;             /* only the number: the bar is for l/100 km */
+    const bool about = v.kind == CAR_ABOUT;           /* "~" before the number */
     const int used = v.value;
+    if (about) v.kind = CAR_NOW;
     if (hour) { v.kind = CAR_NOW; v.value = CAR_NONE; }
     if (g_carMoving) {
         if (!hour && (v.kind == 0 || v.value == CAR_NONE)) { v.kind = kCarSample.kind; v.value = kCarSample.value; v.full = kCarSample.full; }
@@ -668,7 +673,7 @@ static void car_draw(int winW, int winH, uint64_t nowUs) {
             snprintf(bar, sizeof bar, "%.1f", miles ? used / 10.0f / gallon : used / 10.0f);
             barUnit = miles ? "gal/h" : "l/h";
         } else if (v.value != CAR_NONE) {
-            car_now_text(bar, sizeof bar, v.value, v.fuelUnit);
+            car_now_text(bar, sizeof bar, v.value, v.fuelUnit, about);
             barUnit = nowUnit;
         }
     } else if (v.kind == 1) {

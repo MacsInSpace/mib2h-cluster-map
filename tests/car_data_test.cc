@@ -238,6 +238,15 @@ int main(int argc, char** argv) {
     state("1 6 12 200 74 0 185 1");
     run(1);
     check("standing, litres an hour: a number, an empty bar", g_quads == 4 && filled() < 0.05f, 1);
+    state("1 7 83 200 74 0 185 1");
+    run(5);
+    check("an estimate: about", strncmp(g_carText[2].key, "~8.3|l/100|", 11), 0);
+    check("an estimate: its bar", filled() > 0.36f && filled() < 0.47f, 1);
+    state("1 5 83 200 74 0 185 1");
+    run(1);
+    check("measured: no more", strncmp(g_carText[2].key, "8.3|l/100|", 10), 0);
+    state("1 6 12 200 74 0 185 1");
+    run(1);
     check("in l/h", strstr(g_carText[2].key, "1.2|l/h|") != NULL, 1);
     state("1 5 -99999 200 74 0 185 1");
     frame(200000);
@@ -326,6 +335,8 @@ int main(int argc, char** argv) {
     car_now_text(now, sizeof now, 80, 0); check("8 l/100 km", strcmp(now, "8.0"), 0);
     car_now_text(now, sizeof now, 80, 1); check("8 l/100 km in km/l", strcmp(now, "12.5"), 0);
     car_now_text(now, sizeof now, 0, 3); check("rolling, in mpg", strcmp(now, "99"), 0);
+    car_now_text(now, sizeof now, 99, 0, true); check("an estimate below 10", strcmp(now, "~9.9"), 0);
+    car_now_text(now, sizeof now, 248, 0, true); check("an estimate from 10 on", strcmp(now, "~25"), 0);
 
     /* The more the better: the bar the other way round. */
     state("2 5 98 200 264 4 1609 2");
