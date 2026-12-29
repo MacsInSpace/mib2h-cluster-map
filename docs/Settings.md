@@ -185,7 +185,7 @@ log's last lines.
 - `CLUSTERMAP_SPEED_BADGE_STYLE`: `1` (shipped) the text alone, no
   background: on a dark map white with a soft dark shadow, on a light map
   dark grey with a soft light glow; red over the limit, always with the
-  light glow. The map's own brightness under the badge decides, not the
+  light glow. The map's own brightness decides ([DayNight.md](DayNight.md)), not the
   car's day or night design. `2` a white circle with the text in
   black.
 - `CLUSTERMAP_SPEED_BADGE_SIZE`: height in pixels of the map's window,
