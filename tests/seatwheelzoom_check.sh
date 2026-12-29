@@ -1,6 +1,6 @@
 #!/bin/bash
 # Check build/ClusterMapSeatWheelZoom.jar against a converted stock lsd.jar of
-# MHI2_ER_SEG11_P4709 (lsd.jxe 55712574 bytes):
+# MHI2_ER_SEG11_P4709 (lsd.jxe 55712574 bytes) or P4708 (55712590 bytes):
 #
 #   tests/seatwheelzoom_check.sh /path/to/P4709-lsd.jar
 #

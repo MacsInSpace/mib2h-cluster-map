@@ -2133,12 +2133,14 @@ WHEELZOOM_TRY_SIZES="44051746 44046185"
 # pass tests/vwwheelzoom_check.sh, but no car has run yet: VW Golf P4521
 # (55840541), SEAT K4522 (55631081), Chinese VW48x P1102 (55915411).
 VW_WHEELZOOM_TRY_SIZES="55840541 55631081 55915411"
-# SEAT P4709 (MU1447, 55712574): omonob's finding is that its roller is the
-# MU1440 one, but its stock class asks feature flag 72, not 71, so it has its
-# own jar, ClusterMapSeatWheelZoom.jar (java/seatwheelzoom,
-# tests/seatwheelzoom_check.sh). Car-tested on a SEAT P4709 (2026-12-29), but
-# kept to "only when the owner asks" until a second car confirms it.
-SEAT_WHEELZOOM_TRY_SIZES="55712574"
+# SEAT P4709 (MU1447, 55712574) and P4708 (MU1409, 55712590): omonob's finding
+# is that its roller is the MU1440 one, but its stock class asks feature flag
+# 72, not 71, so it has its own jar, ClusterMapSeatWheelZoom.jar
+# (java/seatwheelzoom, tests/seatwheelzoom_check.sh). Car-tested on a SEAT
+# P4709 (2026-12-29), but kept to "only when the owner asks" until a second
+# car confirms it. P4708 has the same class (flag 72) and passes the same
+# checks; it is not car-tested.
+SEAT_WHEELZOOM_TRY_SIZES="55712574 55712590"
 # Audi and Porsche cockpits on BAP (A3, A4, A5, Q2, Q5, Q7, TT, R8, Panamera,
 # Cayenne): ClusterMapBapZoom.jar, one of the package's own features further
 # down (OWN_FEATURES), which replaces no stock class. Only when the owner asks
@@ -2297,7 +2299,7 @@ if [ -z "$WZ_WHY" ]; then
     fi
 else
     case "$TRAIN" in
-        *_AU57x_*|*_AU*|*_POG*|*_SKG13_P4526|*_VWG13_P4521*|*_SEG11_K4522*|*_VW48x_P1102*|*_SEG11_P4709*) echo "CarPlay map: steering-wheel zoom not installed, $WZ_WHY." ;;
+        *_AU57x_*|*_AU*|*_POG*|*_SKG13_P4526|*_VWG13_P4521*|*_SEG11_K4522*|*_VW48x_P1102*|*_SEG11_P4709*|*_SEG11_P4708*) echo "CarPlay map: steering-wheel zoom not installed, $WZ_WHY." ;;
     esac
 fi
 

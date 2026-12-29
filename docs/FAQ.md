@@ -748,7 +748,8 @@ the Chinese `K1006_2`). On the US `K3341` it is a trial since v1.2.13:
 `CLUSTERMAP_CARPLAY_WHEEL_ZOOM=1` (#156). On the Skoda `P4526`
 (Virtual Cockpit) it works by itself as well
 ([how](CarPlay.md#steering-wheel-zoom-vw-navigation)). On the SEAT `P4709` it
-is a trial, car-tested: `CLUSTERMAP_CARPLAY_WHEEL_ZOOM=1`, #384. Other VW, SEAT and
+is a trial, car-tested: `CLUSTERMAP_CARPLAY_WHEEL_ZOOM=1`, #384; the `P4708`
+the same, not car-tested (#344). Other VW, SEAT and
 Skoda trains take the roller in the same navigation state, but each needs its
 interface checked first ([Features](Features.md#todo-vw-wheel-zoom),
 discussion #186). Some apps (Waze, some
