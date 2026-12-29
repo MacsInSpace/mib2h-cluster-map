@@ -305,10 +305,12 @@ GAL_SECONDARY_INSETS=45,85,75,75
 
 Since v1.2.12 the A3 8V `P5089` gets this by itself, with insets `50,100,75,75`.
 
-**Insets with Sharper map (full frame) on a 1440×455 Audi:** the first 114 lines top
-and bottom count as the old margin band, so a top or bottom inset of 114 or less
-comes out as 0 and changing it does nothing (#96). Use a larger value, or
-`CLUSTERMAP_FULL_FRAME=0`. The installer says so when it happens.
+**Top and bottom insets on a wide window:** they count from the edge of the whole
+480-line picture, and the window shows only its middle. On 800×298 and 1010×376 the
+first and last 91 lines never show, on 1440×455 the first and last 114, so an inset
+up to that number keeps no part of the window clear (#96, #258), with or without
+Sharper map. Use a larger value. The installer says so when a number you wrote is
+too small. At 720p and 1080p insets count from the window's edge.
 
 `GAL_PLAYER_DECODER=hw` with `GAL_PLAYER_NVSS_OUTPUT=1` is Audi-only; Skoda
 reports output 1 as `0x0`.

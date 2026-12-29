@@ -252,10 +252,15 @@ the second number moves it up.
 three of the four can be above 127 (only one with `GAL_SECONDARY_UI_THEME`
 1 or 2); larger ones are cut to 127.
 
-With **Sharper map** on a 1440×455 Audi, a top or bottom inset of 114 or less
-comes out as 0 (#96): use a larger value, or `CLUSTERMAP_FULL_FRAME=0`. The
-installer says so when it happens. Without its own CarPlay insets, CarPlay
-uses these too.
+Top and bottom count from the edge of the whole 480-line picture, and a wide
+window shows only its middle: on 800×298 and 1010×376 the first and last 91
+lines never show, on 1440×455 the first and last 114. An inset up to that
+number keeps no part of the window clear (#96, #258); with **Sharper map** it
+comes out as 0, so changing it does nothing. To keep a strip clear, use that
+number plus the height of the strip: on 800×298, a bottom inset of 131 keeps
+the last 40 lines clear. 720p and 1080p count from the window's edge. The
+installer says so when a number you wrote is too small. Without its own
+CarPlay insets, CarPlay uses these too.
 
 On the [settings page](SettingsPage.md) each side has its own row (**Android
 Auto: size and position**). The page writes this line for you. The four rows
