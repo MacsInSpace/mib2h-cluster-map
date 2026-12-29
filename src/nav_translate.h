@@ -21,6 +21,9 @@
 NAV_TRANSLATE_HIDDEN int nav_translate(const unsigned char *in, unsigned in_len,
                   unsigned char *out, unsigned out_cap);
 
+/* Forget the last distance to a turn: a new session. The end of a route does it by itself. */
+NAV_TRANSLATE_HIDDEN void nav_translate_reset(void);
+
 /* What the last successful translation carried, for the log. */
 typedef struct nav_translate_info {
     unsigned from_id, to_id;

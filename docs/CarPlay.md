@@ -372,6 +372,17 @@ frame itself. On the A6 the HUD took it on every drive.
   the fork icon (`[19,64]` / `[19,192]`), as the car's own navigation draws
   it. A fork or merge that the app sends without a side gets a straight
   arrow: Google Maps and Waze both did that at one motorway split.
+- **The destination** comes only from Android Auto at 1.6 or later
+  (`GAL_DUALSCREEN_AAP_MINOR=6`; `dest_dist_m`, `rem_sec`, `arrive_min`). The
+  distance goes to the navigation's own field. The cockpit shows the stock
+  arrival time only while the car's own navigation guides, so the reader
+  writes it to the navigation tab itself, in place of "NAV", in the car's 12
+  or 24 hour format, and puts "NAV" back at the route's end.
+- **The car's own route** has to be ended first: with both running, both
+  write to the HUD and the cockpit, and the display alternates. The reader
+  only leaves the tab alone while the car's own arrival time is on it.
+- **The navigation tab** opened by the car when a route starts closes at the
+  route's end, back to the tab before it. Picked by hand, it stayed.
 - **A read is used only when** the file ends in a newline and its last line
   is `end=<seq>`: the hook rewrites the file in place, so a read can catch
   half of it, or a shorter new file over an older one.

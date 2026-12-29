@@ -230,8 +230,9 @@ drops that reply while the cluster sink is registered
 (`GAL_FIX_SUPPRESS_UNEXPECTED`, on). The navigation service id is assigned at
 start-up (12 here); read it from the `event=service.class` log line.
 
-The newer messages are not translated, so at 1.6 and later the Java side
-gets no turn data. Up to 1.5 the phone still sends the old pair and the
+The newer messages were not translated then, so at 1.6 and later the Java
+side got no turn data (they are now, see
+[below](#android-auto-16-navigation)). Up to 1.5 the phone still sends the old pair and the
 arrows jar's pictograms work, with the map shown at every version from 1.2
 to 1.7 (#4: SEAT `P4709`, 2 to 5 work, 6 does not). The shipped settings
 therefore claim 1.5.
@@ -417,7 +418,11 @@ For the Audi HUD and cluster (#215), `src/nav_rgd.c` turns the same messages
 rerouting survives) into `/tmp/clustermap-rgd.state`, the key=value file
 `ClusterMapGfxKeep.jar` reads on the A6/A7 (`java/gfxkeep`, see
 [CarPlay.md](CarPlay.md#turn-arrows-on-the-a6a7-head-up-display)): iAP2 `ManeuverType`, exit angle, driving side,
-distance and road, with `writer=android_auto`. It is off unless
+distance and road, with `writer=android_auto`. From a phone at 1.6 or later
+it also reads the destination in `0x8007` before the translation, and adds
+the distance, time and arrival at the first one (`dest_dist_m`, `rem_sec`,
+`arrive_min` in minutes after midnight), each only
+when the phone gives it; at the shipped 1.5 the phone sends neither. It is off unless
 `GAL_NAV_RGD_STATE=1`. The units' `/tmp` is QNX shared memory with no `rename()`,
 so, like the CarPlay proxy, the hook rewrites the file in place with one
 `write()`. The last line is `end=<seq>`, so a reader can drop a read that caught a
@@ -431,6 +436,6 @@ cc -I src tests/nav_rgd_test.c src/nav_rgd.c -o /tmp/rgdtest && /tmp/rgdtest
 ```
 
 Lanes and the distance and time to the destination are decoded by kombibridge
-but have no field in the old messages. Showing them on the cockpit needs the
+but have no field in the old messages. Showing them on other cockpits needs the
 Java side (its `LaneGuidance`, `DistanceToDestination` and `TimeToDestination`
 BAP functions), which is not part of this project yet.

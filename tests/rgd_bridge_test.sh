@@ -182,10 +182,34 @@ public final class State {
     public static int lastDestDist = -1;
     public static long lastRttMs = -1L;
     public static boolean lastRttValid = false;
+    public static boolean lastEtaValid = false;
+    public static long lastEtaMs = -1L;
+    public static int etaCalls = 0;
+    /* What the cockpit was told last: the arrival time or the time left. */
+    public static String lastTimeKind = "";
     public static int travelFlushCalls = 0;
     public static int directManeuverCalls = 0;
+    public static String lastDirectCell0 = "";
     public static String lastDirectCell1 = "";
+    public static org.dsi.ifc.komoview.RouteInfoElement lastRouteInfo;
     public static int directFrame5Req = -1;
+    /* The cockpit's NAV tab: what the car's own screen has for it, what was sent. */
+    public static String ownNavTab = "<121>NAV";
+    public static String sentNavTab = "";
+    public static int navTabUpdates = 0;
+    public static int timeFormat = 10;
+    /* Each of these redraws something in the cockpit, changed or not. */
+    public static int rgiCalls = 0;
+    /* The car's parts can be missing or fail for a moment. */
+    public static boolean noCluster = false;
+    public static boolean failTab = false;
+    public static boolean failEta = false;
+    public static boolean failFrame = false;
+    public static boolean noDsi = false;
+    public static boolean noKomo = false;
+    public static int tabTries = 0;
+    public static int directBarCalls = 0;
+    public static String komoEta = "";
 }
 EOF
 
@@ -202,7 +226,7 @@ public final class Navigation {
     private final GfxStreamController gsc = new GfxStreamController();
     public static Navigation getInstance() { return INSTANCE; }
     public static IFrameworkAccess getFramework() { return FW; }
-    public ClusterService getClusterService() { return cs; }
+    public ClusterService getClusterService() { return State.noCluster ? null : cs; }
     public GfxStreamController getGfxStreamController() { return gsc; }
 }
 EOF
@@ -316,6 +340,8 @@ public class CombiFrameStatusHandler {
             State.frame5Req = req;
             State.directFrame5Req = req;
         }
+        if (id == 4 && State.failFrame) throw new IllegalStateException("no frame");
+        if (id == 4 && req == 2) State.navTabUpdates++;
     }
 }
 EOF
@@ -325,14 +351,18 @@ package de.audi.tghu.combi.ddp2;
 import de.audi.tghu.navi.app.State;
 public class CombiCommandQueue {
     private final DsiCtrl ctrl = new DsiCtrl();
-    public DsiCtrl getDSIController() { return ctrl; }
+    public DsiCtrl getDSIController() { return State.noDsi ? null : ctrl; }
     public static class DsiCtrl {
         public void applicationNaviUpdate(int a, int b) {}
         public void setManeuver(int frame, short[] rgi, boolean flag) { State.directManeuverCalls++; }
         public void updateText(int frame, short cell, String txt, short a, boolean b) {
+            if (frame == 4) State.tabTries++;
+            if (frame == 5 && cell == 0) State.lastDirectCell0 = txt;
             if (frame == 5 && cell == 1) State.lastDirectCell1 = txt;
+            if (frame == 4 && State.failTab) throw new IllegalStateException("no tab");
+            if (frame == 4 && cell == 2) State.sentNavTab = txt;
         }
-        public void setDistanceBar(int frame, short bar, boolean hide, boolean b) {}
+        public void setDistanceBar(int frame, short bar, boolean hide, boolean b) { State.directBarCalls++; }
     }
 }
 EOF
@@ -344,6 +374,36 @@ import de.audi.tghu.combi.ddp2.CombiFrameStatusHandler;
 public class CombiAppConnector {
     private final CombiCommandQueue commandQueue = new CombiCommandQueue();
     private final CombiFrameStatusHandler frameStatusHandler = new CombiFrameStatusHandler();
+}
+EOF
+
+cat > "$T/stockfakes/CombiSignConverter.java" <<'EOF'
+package de.audi.atip.hmi.combi.ddp2;
+public class CombiSignConverter {
+    public static String convertSign(int id) { return "<" + id + ">"; }
+}
+EOF
+
+cat > "$T/stockfakes/CombiElementBankDDP2.java" <<'EOF'
+package de.audi.atip.hmi.combi.ddp2;
+import de.audi.tghu.navi.app.State;
+public class CombiElementBankDDP2 {
+    private static final CombiElementBankDDP2 INSTANCE = new CombiElementBankDDP2();
+    public static CombiElementBankDDP2 getInstance() { return INSTANCE; }
+    public Text getFlag(int screen) { return new Text(screen == 11 ? State.ownNavTab : "media"); }
+    public static class Text {
+        private final String text;
+        Text(String text) { this.text = text; }
+        public String getText() { return text; }
+    }
+}
+EOF
+
+cat > "$T/stockfakes/DateMetric.java" <<'EOF'
+package de.audi.atip.metrics;
+import de.audi.tghu.navi.app.State;
+public class DateMetric {
+    public int getTimeFormat() { return State.timeFormat; }
 }
 EOF
 
@@ -359,6 +419,7 @@ EOF
 cat > "$T/stockfakes/ClusterService.java" <<'EOF'
 package de.audi.tghu.navi.app.cluster;
 import de.audi.atip.hmi.model.ModelGroup;
+import de.audi.atip.metrics.DateMetric;
 import de.audi.atip.metrics.Distance;
 import de.audi.tghu.combi.ddp2.fw.CombiAppConnector;
 import de.audi.tghu.navi.app.State;
@@ -371,6 +432,8 @@ public final class ClusterService {
     private final Distance distanceToManeuver = new Distance();
     private final Distance distanceToDestination = new Distance();
     private final CombiAppConnector combiService = new CombiAppConnector();
+    private final DateMetric etaDateMetric = new DateMetric();
+    private final DSIKOMOManager komoManager = new DSIKOMOManager();
 
     public void mostAvailable(boolean f) {}
     public void updateRgActive(boolean flag) {
@@ -388,15 +451,42 @@ public final class ClusterService {
     public void updateRGIString(short[] rgi) {
         this.rgiDataValid = rgi != null && rgi.length > 0;
         State.lastStockRgi = rgi;
+        State.rgiCalls++;
     }
     public void refreshDistanceToNextManeuver() { State.refreshDistCalls++; }
-    public void setRouteInfo(RouteInfoElement[] arr) {}
+    public void setRouteInfo(RouteInfoElement[] arr) { State.lastRouteInfo = arr.length == 0 ? null : arr[0]; }
     private void updateDistanceToDestination(int m) { State.lastDestDist = m; }
     private void updateRemainingTravelTime(boolean valid, long ms) {
         State.lastRttValid = valid;
         State.lastRttMs = ms;
+        State.lastTimeKind = "left";
+    }
+    private void updateArrivalTime(boolean valid, long ms) {
+        if (State.failEta) throw new IllegalStateException("no arrival");
+        State.etaCalls++;
+        State.lastEtaValid = valid;
+        State.lastEtaMs = ms;
+        State.lastTimeKind = "arrival";
     }
     private void setDefaultValues() {}
+}
+EOF
+
+cat > "$T/stockfakes/DSIKOMOManager.java" <<'EOF'
+package de.audi.tghu.navi.app.cluster;
+import de.audi.tghu.navi.app.State;
+public class DSIKOMOManager {
+    private final NavInfo info = new NavInfo();
+    public NavInfo getDSIKOMONavInfo() { return State.noKomo ? null : info; }
+    public static class NavInfo {
+        public void setDistanceToNextManeuver(long d, int unit, boolean valid) {}
+        public void setCurrentStreet(String s) {}
+        public void setTurnToStreet(String s, String exit) {}
+        public void setDistanceToDestination(long d, int unit, boolean valid) {}
+        public void setETA(int days, short a, short hour, short minute, boolean valid, boolean b) {
+            State.komoEta = valid ? hour + ":" + minute : "none";
+        }
+    }
 }
 EOF
 
@@ -414,6 +504,30 @@ import java.net.URLClassLoader;
 import java.util.Arrays;
 
 public class RunRgdTest {
+    /* The NAV tab must show this, and the cockpit must have been told to redraw it. */
+    private static void tab(Class stateCls, String want, String when) throws Exception {
+        String got = (String) stateCls.getField("sentNavTab").get(null);
+        if (!want.equals(got)) {
+            throw new IllegalStateException("NAV tab " + when + ": \"" + got + "\", not \"" + want + "\"");
+        }
+        if (stateCls.getField("navTabUpdates").getInt(null) == 0) {
+            throw new IllegalStateException("NAV tab " + when + ": sent, but not redrawn");
+        }
+        stateCls.getField("navTabUpdates").setInt(null, 0);
+    }
+
+    private static void same(Class stateCls, String field, int want, String when) throws Exception {
+        int got = stateCls.getField(field).getInt(null);
+        if (got != want) {
+            throw new IllegalStateException(field + " " + when + ": " + got + ", not " + want);
+        }
+    }
+
+    private static void zero(Class stateCls) throws Exception {
+        String[] counters = {"rgiCalls", "refreshDistCalls", "navTabUpdates", "etaCalls", "travelFlushCalls"};
+        for (int i = 0; i < counters.length; i++) stateCls.getField(counters[i]).setInt(null, 0);
+    }
+
     static void writeFile(String path, String content) throws Exception {
         FileOutputStream o = new FileOutputStream(path);
         o.write(content.getBytes("UTF-8"));
@@ -546,6 +660,33 @@ public class RunRgdTest {
                 || stateCls.getField("travelFlushCalls").getInt(null) != 1) {
             throw new IllegalStateException("Stock distance/travel parameters not updated");
         }
+        /* No arrival time from the phone (CarPlay's file has none): the time left, as before. */
+        if (stateCls.getField("etaCalls").getInt(null) != 0) {
+            throw new IllegalStateException("An arrival time was given though the phone sent none");
+        }
+        /* rem_sec is the time to the destination, never the time to the turn. */
+        Object rie = stateCls.getField("lastRouteInfo").get(null);
+        if (!"".equals(rie.getClass().getField("estimatedTimeToManeuver").get(rie))
+                || !"".equals(rie.getClass().getField("estimatedTimeToElement").get(rie))) {
+            throw new IllegalStateException("Destination time given as the time to the turn");
+        }
+        Object csNow = stock.loadClass("de.audi.tghu.navi.app.Navigation").getMethod("getInstance", new Class[0])
+                .invoke(null, new Object[0]);
+        csNow = csNow.getClass().getMethod("getClusterService", new Class[0]).invoke(csNow, new Object[0]);
+        Method[] gkMethods = gkCls.getDeclaredMethods();
+        for (int i = 0; i < gkMethods.length; i++) {
+            if (!"pushKomoRouteInfo".equals(gkMethods[i].getName())) continue;
+            gkMethods[i].setAccessible(true);
+            /* No turn distance: the element is the destination, so its time belongs there. */
+            gkMethods[i].invoke(null, new Object[] {csNow, Boolean.FALSE, new Integer(13), new Integer(192),
+                    "", "3.2 km", new Long(420L), Boolean.TRUE, "", ""});
+        }
+        rie = stateCls.getField("lastRouteInfo").get(null);
+        if (!"3.2 km".equals(rie.getClass().getField("distanceToElement").get(rie))
+                || !"7".equals(rie.getClass().getField("estimatedTimeToElement").get(rie))
+                || !"".equals(rie.getClass().getField("estimatedTimeToManeuver").get(rie))) {
+            throw new IllegalStateException("Destination element without its own time");
+        }
         if (stateCls.getField("directManeuverCalls").getInt(null) != 0) {
             throw new IllegalStateException("Direct DDP2 path was called while stock path succeeded");
         }
@@ -618,8 +759,244 @@ public class RunRgdTest {
         }
 
         /* End Step 6 session, then the same drive with CLUSTERMAP_RGD_PATH=direct */
+        /* The phone's arrival time goes to the car's own arrival call: 944 minutes = 15:44. */
+        String withArrival = activeRightTurn.replace("rem_present=1\n", "rem_present=1\narrive_min=944\narrive_present=1\n");
+        writeFile("/tmp/clustermap-rgd.state", withArrival.replace("seq=12", "seq=170").replace("end=12", "end=170"));
+        stepRgd.invoke(gk, new Object[] {new Long(36100L), Boolean.FALSE});
+        if (!stateCls.getField("lastEtaValid").getBoolean(null)
+                || stateCls.getField("lastEtaMs").getLong(null) != 944L * 60000L
+                || !"arrival".equals(stateCls.getField("lastTimeKind").get(null))) {
+            throw new IllegalStateException("Arrival time 15:44 not given to the car: "
+                    + stateCls.getField("lastTimeKind").get(null) + " " + stateCls.getField("lastEtaMs").getLong(null));
+        }
+        /* The car shows it in the NAV tab only while its own navigation guides, so the reader does. */
+        tab(stateCls, "<120>15:44", "with an arrival time");
+        /* Only the arrival changes (same seq): it still goes out. */
+        writeFile("/tmp/clustermap-rgd.state", withArrival.replace("arrive_min=944", "arrive_min=945")
+                .replace("seq=12", "seq=170").replace("end=12", "end=170"));
+        stepRgd.invoke(gk, new Object[] {new Long(36200L), Boolean.FALSE});
+        if (stateCls.getField("lastEtaMs").getLong(null) != 945L * 60000L) {
+            throw new IllegalStateException("A new arrival time was not passed on");
+        }
+        tab(stateCls, "<120>15:45", "with a new arrival time");
+        /* An arrival out of a day's range is none; the old one is taken back, then the time left. */
+        writeFile("/tmp/clustermap-rgd.state", withArrival.replace("arrive_min=944", "arrive_min=1440")
+                .replace("seq=12", "seq=171").replace("end=12", "end=171"));
+        stepRgd.invoke(gk, new Object[] {new Long(36300L), Boolean.FALSE});
+        if (stateCls.getField("lastEtaValid").getBoolean(null)
+                || !"left".equals(stateCls.getField("lastTimeKind").get(null))) {
+            throw new IllegalStateException("An arrival time that is gone stayed in the cockpit");
+        }
+        tab(stateCls, "<121>NAV", "after the arrival time went");
+        writeFile("/tmp/clustermap-rgd.state", withArrival.replace("seq=12", "seq=172").replace("end=12", "end=172"));
+        stepRgd.invoke(gk, new Object[] {new Long(36400L), Boolean.FALSE});
+        if (!stateCls.getField("lastEtaValid").getBoolean(null)) {
+            throw new IllegalStateException("The arrival time did not come back");
+        }
+        tab(stateCls, "<120>15:44", "when the arrival time came back");
+        /* A 12-hour clock: the car's own a.m. (14) and p.m. (15) signs. */
+        stateCls.getField("timeFormat").setInt(null, 11);
+        int[] mins = {5, 944, 725};
+        String[] want = {"<120>12:05<14>", "<120>3:44<15>", "<120>12:05<15>"};
+        for (int i = 0; i < mins.length; i++) {
+            writeFile("/tmp/clustermap-rgd.state", withArrival.replace("arrive_min=944", "arrive_min=" + mins[i])
+                    .replace("seq=12", "seq=" + (173 + i)).replace("end=12", "end=" + (173 + i)));
+            stepRgd.invoke(gk, new Object[] {new Long(36500L + i * 50L), Boolean.FALSE});
+            tab(stateCls, want[i], "on a 12-hour clock");
+        }
+        stateCls.getField("timeFormat").setInt(null, 10);
+        /* The car's own navigation has its arrival time there: that one stays. */
+        stateCls.getField("ownNavTab").set(null, "<120>18:00");
+        stateCls.getField("sentNavTab").set(null, "<120>18:00");
+        writeFile("/tmp/clustermap-rgd.state", withArrival.replace("seq=12", "seq=176").replace("end=12", "end=176"));
+        stepRgd.invoke(gk, new Object[] {new Long(36700L), Boolean.FALSE});
+        if (!"<120>18:00".equals(stateCls.getField("sentNavTab").get(null))) {
+            throw new IllegalStateException("Wrote over the arrival time of the car's own navigation");
+        }
+        stateCls.getField("ownNavTab").set(null, "<121>NAV");
+        /* It ends: the phone's comes with the next refresh. */
+        writeFile("/tmp/clustermap-rgd.state", withArrival.replace("seq=12", "seq=177").replace("end=12", "end=177"));
+        stepRgd.invoke(gk, new Object[] {new Long(39300L), Boolean.FALSE});
+        tab(stateCls, "<120>15:44", "after the car's own route");
         new File("/tmp/clustermap-rgd.state").delete();
-        stepRgd.invoke(gk, new Object[] {new Long(37000L), Boolean.FALSE});
+        stepRgd.invoke(gk, new Object[] {new Long(39350L), Boolean.FALSE});
+        if (stateCls.getField("lastEtaValid").getBoolean(null)) {
+            throw new IllegalStateException("The arrival time stayed after the route ended");
+        }
+        tab(stateCls, "<121>NAV", "after the route ended");
+        /* Without an arrival time the tab is left alone. */
+        writeFile("/tmp/clustermap-rgd.state", activeRightTurn.replace("seq=12", "seq=178").replace("end=12", "end=178"));
+        stepRgd.invoke(gk, new Object[] {new Long(39400L), Boolean.FALSE});
+        new File("/tmp/clustermap-rgd.state").delete();
+        stepRgd.invoke(gk, new Object[] {new Long(39450L), Boolean.FALSE});
+        if (stateCls.getField("navTabUpdates").getInt(null) != 0) {
+            throw new IllegalStateException("Touched the NAV tab on a route without an arrival time");
+        }
+
+        /* 6b. The car redraws whatever it is given, changed or not, so only what changed
+         *     goes out. Waze sends a new time left every second: the arrow, the bar and
+         *     the flag must not blink with it. */
+        String drive = withArrival.replace("seq=12", "seq=@").replace("end=12", "end=@");
+        int n = 200;
+        writeFile("/tmp/clustermap-rgd.state", drive.replace("@", "" + n));
+        stepRgd.invoke(gk, new Object[] {new Long(40000L), Boolean.FALSE});
+        tab(stateCls, "<120>15:44", "at the start of a drive");
+        zero(stateCls);
+        for (int i = 1; i <= 4; i++) {
+            writeFile("/tmp/clustermap-rgd.state", drive.replace("@", "" + ++n).replace("rem_sec=420", "rem_sec=" + (420 - i)));
+            stepRgd.invoke(gk, new Object[] {new Long(40000L + i * 500L), Boolean.FALSE});
+        }
+        same(stateCls, "rgiCalls", 0, "while only the time left changed");
+        same(stateCls, "refreshDistCalls", 0, "while only the time left changed");
+        same(stateCls, "navTabUpdates", 0, "while only the time left changed");
+        same(stateCls, "etaCalls", 0, "while only the time left changed");
+        /* What the car may have drawn over comes back: the turn as before, the tab once
+         * more after a change and then every 10 s. */
+        stepRgd.invoke(gk, new Object[] {new Long(42600L), Boolean.FALSE});
+        same(stateCls, "rgiCalls", 1, "after 2.5 s");
+        same(stateCls, "navTabUpdates", 1, "after 2.5 s");
+        writeFile("/tmp/clustermap-rgd.state", drive.replace("@", "" + ++n).replace("dist_m=250", "dist_m=240"));
+        stepRgd.invoke(gk, new Object[] {new Long(43000L), Boolean.FALSE});
+        same(stateCls, "rgiCalls", 1, "with a new distance to the same turn");
+        same(stateCls, "refreshDistCalls", 2, "with a new distance to the same turn");
+        writeFile("/tmp/clustermap-rgd.state", drive.replace("@", "" + ++n).replace("dist_m=250", "dist_m=240")
+                .replace("maneuver_type=2", "maneuver_type=1"));
+        stepRgd.invoke(gk, new Object[] {new Long(43500L), Boolean.FALSE});
+        same(stateCls, "rgiCalls", 2, "with another turn");
+        stepRgd.invoke(gk, new Object[] {new Long(43900L), Boolean.FALSE});
+        same(stateCls, "navTabUpdates", 1, "with another turn");
+        String left = drive.replace("dist_m=250", "dist_m=240").replace("maneuver_type=2", "maneuver_type=1");
+        writeFile("/tmp/clustermap-rgd.state", left.replace("@", "" + ++n).replace("arrive_min=944", "arrive_min=945"));
+        stepRgd.invoke(gk, new Object[] {new Long(44000L), Boolean.FALSE});
+        tab(stateCls, "<120>15:45", "with a later arrival");
+        writeFile("/tmp/clustermap-rgd.state", left.replace("@", "" + ++n).replace("arrive_min=944", "arrive_min=945")
+                .replace("dest_dist_m=3200", "dest_dist_m=3100"));
+        stepRgd.invoke(gk, new Object[] {new Long(44500L), Boolean.FALSE});
+        same(stateCls, "lastDestDist", 3100, "with a new distance to the destination");
+        same(stateCls, "rgiCalls", 2, "with only the trip changed");
+        same(stateCls, "refreshDistCalls", 3, "with only the trip changed");
+        stateCls.getField("sentNavTab").set(null, "<121>NAV");
+        stateCls.getField("navTabUpdates").setInt(null, 0);
+        stepRgd.invoke(gk, new Object[] {new Long(54600L), Boolean.FALSE});
+        tab(stateCls, "<120>15:45", "10 s after the car redrew it");
+        /* No arrival time: the time left goes out when its minute changes. */
+        String noArrival = left.replace("arrive_min=944\narrive_present=1\n", "");
+        writeFile("/tmp/clustermap-rgd.state", noArrival.replace("@", "" + ++n).replace("rem_sec=420", "rem_sec=479"));
+        stepRgd.invoke(gk, new Object[] {new Long(55000L), Boolean.FALSE});
+        zero(stateCls);
+        writeFile("/tmp/clustermap-rgd.state", noArrival.replace("@", "" + ++n).replace("rem_sec=420", "rem_sec=421"));
+        stepRgd.invoke(gk, new Object[] {new Long(55500L), Boolean.FALSE});
+        same(stateCls, "travelFlushCalls", 0, "in the same minute");
+        writeFile("/tmp/clustermap-rgd.state", noArrival.replace("@", "" + ++n).replace("rem_sec=420", "rem_sec=300"));
+        stepRgd.invoke(gk, new Object[] {new Long(56000L), Boolean.FALSE});
+        same(stateCls, "rgiCalls", 0, "with a new time left");
+        if (stateCls.getField("lastRttMs").getLong(null) != 300000L) {
+            throw new IllegalStateException("A new time left was not passed on");
+        }
+
+        /* 6c. The car refused an arrival time, or taking it back: tried again with the next
+         *     refresh, and the time left does not wait for it. */
+        writeFile("/tmp/clustermap-rgd.state", left.replace("@", "" + ++n));
+        stepRgd.invoke(gk, new Object[] {new Long(56500L), Boolean.FALSE});
+        stateCls.getField("failEta").setBoolean(null, true);
+        writeFile("/tmp/clustermap-rgd.state", left.replace("@", "" + ++n).replace("arrive_min=944", "arrive_min=945"));
+        stepRgd.invoke(gk, new Object[] {new Long(56600L), Boolean.FALSE});
+        stateCls.getField("failEta").setBoolean(null, false);
+        stepRgd.invoke(gk, new Object[] {new Long(57200L), Boolean.FALSE});
+        if (stateCls.getField("lastEtaMs").getLong(null) != 945L * 60000L) {
+            throw new IllegalStateException("A refused arrival time was not given again");
+        }
+        stateCls.getField("failEta").setBoolean(null, true);
+        writeFile("/tmp/clustermap-rgd.state", noArrival.replace("@", "" + ++n));
+        stepRgd.invoke(gk, new Object[] {new Long(57300L), Boolean.FALSE});
+        if (stateCls.getField("lastRttMs").getLong(null) != 420000L) {
+            throw new IllegalStateException("The time left waited for the arrival time");
+        }
+        stateCls.getField("failEta").setBoolean(null, false);
+        stepRgd.invoke(gk, new Object[] {new Long(59800L), Boolean.FALSE});
+        if (stateCls.getField("lastEtaValid").getBoolean(null)) {
+            throw new IllegalStateException("The arrival time stayed after a failed call");
+        }
+
+        /* 6d. The route ends while the car's cluster service is away, or while the tab
+         *     cannot be written: cleared once it is back, also with the reader disabled. */
+        writeFile("/tmp/clustermap-rgd.state", left.replace("@", "" + ++n));
+        stepRgd.invoke(gk, new Object[] {new Long(62000L), Boolean.FALSE});
+        tab(stateCls, "<120>15:44", "before the service went away");
+        stateCls.getField("noCluster").setBoolean(null, true);
+        new File("/tmp/clustermap-rgd.state").delete();
+        stepRgd.invoke(gk, new Object[] {new Long(62500L), Boolean.FALSE});
+        stateCls.getField("noCluster").setBoolean(null, false);
+        stepRgd.invoke(gk, new Object[] {new Long(63000L), Boolean.FALSE});
+        tab(stateCls, "<121>NAV", "after the service came back");
+        if (csRgField.getBoolean(cs) || stateCls.getField("lastEtaValid").getBoolean(null)) {
+            throw new IllegalStateException("The ended route stayed after the service came back");
+        }
+        if (stateCls.getField("lastRouteInfo").get(null) != null) {
+            throw new IllegalStateException("The ended route's turn info stayed");
+        }
+        int cleared = stateCls.getField("rgActiveCalls").getInt(null);
+        stepRgd.invoke(gk, new Object[] {new Long(63500L), Boolean.FALSE});
+        same(stateCls, "rgActiveCalls", cleared, "once the route is cleared");
+        writeFile("/tmp/clustermap-rgd.state", left.replace("@", "" + ++n));
+        stepRgd.invoke(gk, new Object[] {new Long(64000L), Boolean.FALSE});
+        tab(stateCls, "<120>15:44", "before the tab failed");
+        stateCls.getField("failTab").setBoolean(null, true);
+        stepRgd.invoke(gk, new Object[] {new Long(64500L), Boolean.TRUE});
+        cleared = stateCls.getField("rgActiveCalls").getInt(null);
+        stateCls.getField("failTab").setBoolean(null, false);
+        stepRgd.invoke(gk, new Object[] {new Long(65000L), Boolean.TRUE});
+        tab(stateCls, "<121>NAV", "after the tab worked again");
+        /* The car's own route may be on by now: only the tab is done again. */
+        same(stateCls, "rgActiveCalls", cleared, "when only the tab was left");
+
+        /* The tab took the text, the redraw failed, and the route ended: still taken back. */
+        writeFile("/tmp/clustermap-rgd.state", left.replace("@", "" + ++n));
+        stateCls.getField("failFrame").setBoolean(null, true);
+        stepRgd.invoke(gk, new Object[] {new Long(65200L), Boolean.FALSE});
+        stateCls.getField("failFrame").setBoolean(null, false);
+        new File("/tmp/clustermap-rgd.state").delete();
+        stepRgd.invoke(gk, new Object[] {new Long(65300L), Boolean.FALSE});
+        tab(stateCls, "<121>NAV", "after a failed redraw");
+        /* The car's own route started before the service came back: nothing of it is cleared. */
+        writeFile("/tmp/clustermap-rgd.state", left.replace("@", "" + ++n));
+        stepRgd.invoke(gk, new Object[] {new Long(65400L), Boolean.FALSE});
+        stateCls.getField("noCluster").setBoolean(null, true);
+        new File("/tmp/clustermap-rgd.state").delete();
+        stepRgd.invoke(gk, new Object[] {new Long(65500L), Boolean.FALSE});
+        stateCls.getField("noCluster").setBoolean(null, false);
+        stateCls.getField("ownNavTab").set(null, "<120>18:00");
+        csRgField.setBoolean(cs, true);
+        stateCls.getField("lastEtaValid").setBoolean(null, true);
+        stepRgd.invoke(gk, new Object[] {new Long(65600L), Boolean.FALSE});
+        stateCls.getField("ownNavTab").set(null, "<121>NAV");
+        stepRgd.invoke(gk, new Object[] {new Long(65700L), Boolean.FALSE});
+        if (!csRgField.getBoolean(cs) || !stateCls.getField("lastEtaValid").getBoolean(null)) {
+            throw new IllegalStateException("A late clean-up hit the car's own route");
+        }
+        csRgField.setBoolean(cs, false);
+        stateCls.getField("lastEtaValid").setBoolean(null, false);
+
+        /* 6e. The writer died in the middle of a write: a torn file is skipped, but not for ever. */
+        writeFile("/tmp/clustermap-rgd.state", left.replace("@", "" + ++n));
+        stepRgd.invoke(gk, new Object[] {new Long(66000L), Boolean.FALSE});
+        tab(stateCls, "<120>15:44", "before the torn file");
+        long at = 66000L;
+        for (int i = 0; i < 350; i++) {
+            writeFile("/tmp/clustermap-rgd.state", i % 2 == 0 ? "" : "seq=9\nactive=1\n");
+            stepRgd.invoke(gk, new Object[] {new Long(at += 500L), Boolean.FALSE});
+        }
+        if (!csRgField.getBoolean(cs)) {
+            throw new IllegalStateException("A torn file ended the route before 3 min");
+        }
+        for (int i = 0; i < 12; i++) {
+            stepRgd.invoke(gk, new Object[] {new Long(at += 500L), Boolean.FALSE});
+        }
+        if (csRgField.getBoolean(cs)) {
+            throw new IllegalStateException("A file that stays torn kept the route on");
+        }
+        tab(stateCls, "<121>NAV", "after 3 min of a torn file");
+        new File("/tmp/clustermap-rgd.state").delete();
         writeFile("/tmp/gal_dualscreen.conf", "GAL_NAV_RGD_STATE=1\nCLUSTERMAP_RGD_PATH=direct\n");
         refreshCfg.invoke(gk, new Object[] {new Long(38000L), Boolean.TRUE});
         writeFile("/tmp/clustermap-rgd.state", activeRightTurn.replace("seq=12", "seq=19").replace("end=12", "end=19"));
@@ -629,10 +1006,142 @@ public class RunRgdTest {
                 || stateCls.getField("directFrame5Req").getInt(null) != 1) {
             throw new IllegalStateException("CLUSTERMAP_RGD_PATH=direct did not write the HUD frame");
         }
+        /* Only the distance to the destination changes, then goes: the HUD text follows,
+         * the arrow and the bar are left alone. */
+        int arrows = stateCls.getField("directManeuverCalls").getInt(null);
+        int bars = stateCls.getField("directBarCalls").getInt(null);
+        writeFile("/tmp/clustermap-rgd.state", activeRightTurn.replace("seq=12", "seq=20").replace("end=12", "end=20")
+                .replace("dest_dist_m=3200", "dest_dist_m=3100"));
+        stepRgd.invoke(gk, new Object[] {new Long(38600L), Boolean.FALSE});
+        if (((String) stateCls.getField("lastDirectCell0").get(null)).indexOf("3.1 km") < 0) {
+            throw new IllegalStateException("Direct HUD kept the old destination distance: "
+                    + stateCls.getField("lastDirectCell0").get(null));
+        }
+        same(stateCls, "directManeuverCalls", arrows, "with only the destination changed");
+        same(stateCls, "directBarCalls", bars, "with only the destination changed");
+        writeFile("/tmp/clustermap-rgd.state", activeRightTurn.replace("seq=12", "seq=21").replace("end=12", "end=21")
+                .replace("dest_dist_m=3200\ndest_dist_present=1\n", ""));
+        stepRgd.invoke(gk, new Object[] {new Long(38700L), Boolean.FALSE});
+        if (((String) stateCls.getField("lastDirectCell0").get(null)).indexOf("km") >= 0) {
+            throw new IllegalStateException("Direct HUD kept a destination distance that is gone");
+        }
         new File("/tmp/clustermap-rgd.state").delete();
+        stateCls.getField("noDsi").setBoolean(null, true);
         stepRgd.invoke(gk, new Object[] {new Long(39000L), Boolean.FALSE});
+        stateCls.getField("noDsi").setBoolean(null, false);
+        stepRgd.invoke(gk, new Object[] {new Long(39050L), Boolean.FALSE});
+        same(stateCls, "directFrame5Req", 0, "after the controller came back");
+
+        /* 6f. The path is switched during a route: stock's arrival time is taken back, the
+         *     direct one goes out and goes again, and none of it is left after the way back. */
+        writeFile("/tmp/gal_dualscreen.conf", "GAL_NAV_RGD_STATE=1\n");
+        refreshCfg.invoke(gk, new Object[] {new Long(39100L), Boolean.TRUE});
+        writeFile("/tmp/clustermap-rgd.state", left.replace("@", "" + ++n));
+        stepRgd.invoke(gk, new Object[] {new Long(39100L), Boolean.FALSE});
+        if (!stateCls.getField("lastEtaValid").getBoolean(null)) {
+            throw new IllegalStateException("No arrival time on the stock path");
+        }
+        writeFile("/tmp/gal_dualscreen.conf", "GAL_NAV_RGD_STATE=1\nCLUSTERMAP_RGD_PATH=direct\n");
+        refreshCfg.invoke(gk, new Object[] {new Long(39200L), Boolean.TRUE});
+        stepRgd.invoke(gk, new Object[] {new Long(39200L), Boolean.FALSE});
+        if (stateCls.getField("lastEtaValid").getBoolean(null)
+                || !"15:44".equals(stateCls.getField("komoEta").get(null))) {
+            throw new IllegalStateException("Arrival after the switch to direct: stock "
+                    + stateCls.getField("lastEtaValid").getBoolean(null) + ", direct " + stateCls.getField("komoEta").get(null));
+        }
+        writeFile("/tmp/clustermap-rgd.state", noArrival.replace("@", "" + ++n));
+        stepRgd.invoke(gk, new Object[] {new Long(39300L), Boolean.FALSE});
+        if (!"none".equals(stateCls.getField("komoEta").get(null))) {
+            throw new IllegalStateException("Direct path kept an arrival time that is gone");
+        }
+        writeFile("/tmp/gal_dualscreen.conf", "GAL_NAV_RGD_STATE=1\n");
+        refreshCfg.invoke(gk, new Object[] {new Long(39400L), Boolean.TRUE});
+        stepRgd.invoke(gk, new Object[] {new Long(39400L), Boolean.FALSE});
+        if (stateCls.getField("lastEtaValid").getBoolean(null)) {
+            throw new IllegalStateException("Stock's old arrival time came back with the path");
+        }
+        new File("/tmp/clustermap-rgd.state").delete();
+        stepRgd.invoke(gk, new Object[] {new Long(39450L), Boolean.FALSE});
         writeFile("/tmp/gal_dualscreen.conf", "GAL_NAV_RGD_STATE=1\n");
         refreshCfg.invoke(gk, new Object[] {new Long(39500L), Boolean.TRUE});
+        cfgRead.setLong(gk, 0L);
+
+        /* 6g. An arrival time refused twice, the same one the car had before: still given. */
+        writeFile("/tmp/clustermap-rgd.state", left.replace("@", "" + ++n));
+        stepRgd.invoke(gk, new Object[] {new Long(100000L), Boolean.FALSE});
+        stateCls.getField("failEta").setBoolean(null, true);
+        writeFile("/tmp/clustermap-rgd.state", noArrival.replace("@", "" + ++n));
+        stepRgd.invoke(gk, new Object[] {new Long(100100L), Boolean.FALSE});
+        writeFile("/tmp/clustermap-rgd.state", left.replace("@", "" + ++n));
+        stepRgd.invoke(gk, new Object[] {new Long(100200L), Boolean.FALSE});
+        stateCls.getField("failEta").setBoolean(null, false);
+        zero(stateCls);
+        stepRgd.invoke(gk, new Object[] {new Long(102600L), Boolean.FALSE});
+        same(stateCls, "etaCalls", 1, "after it was refused twice");
+        /* A tab that cannot be written is tried with each refresh, not with each poll. */
+        stateCls.getField("failTab").setBoolean(null, true);
+        writeFile("/tmp/clustermap-rgd.state", left.replace("@", "" + ++n).replace("arrive_min=944", "arrive_min=945"));
+        stepRgd.invoke(gk, new Object[] {new Long(102700L), Boolean.FALSE});
+        writeFile("/tmp/clustermap-rgd.state", noArrival.replace("@", "" + ++n));
+        stepRgd.invoke(gk, new Object[] {new Long(102800L), Boolean.FALSE});
+        stateCls.getField("tabTries").setInt(null, 0);
+        for (int i = 1; i <= 3; i++) {
+            stepRgd.invoke(gk, new Object[] {new Long(102800L + i * 500L), Boolean.FALSE});
+        }
+        same(stateCls, "tabTries", 0, "between two refreshes, taking it out");
+        stepRgd.invoke(gk, new Object[] {new Long(105200L), Boolean.FALSE});
+        same(stateCls, "tabTries", 1, "with the refresh, taking it out");
+        stateCls.getField("failTab").setBoolean(null, false);
+        stepRgd.invoke(gk, new Object[] {new Long(107800L), Boolean.FALSE});
+        tab(stateCls, "<121>NAV", "once the tab worked again");
+        stateCls.getField("failTab").setBoolean(null, true);
+        writeFile("/tmp/clustermap-rgd.state", left.replace("@", "" + ++n));
+        stepRgd.invoke(gk, new Object[] {new Long(107900L), Boolean.FALSE});
+        stateCls.getField("tabTries").setInt(null, 0);
+        for (int i = 1; i <= 3; i++) {
+            stepRgd.invoke(gk, new Object[] {new Long(107900L + i * 500L), Boolean.FALSE});
+        }
+        same(stateCls, "tabTries", 0, "between two refreshes, putting it in");
+        stateCls.getField("failTab").setBoolean(null, false);
+        stepRgd.invoke(gk, new Object[] {new Long(110400L), Boolean.FALSE});
+        tab(stateCls, "<120>15:44", "once the tab worked again");
+        /* The car's own route starts just before the phone's ends: its arrival time stays. */
+        stateCls.getField("ownNavTab").set(null, "<120>18:00");
+        zero(stateCls);
+        new File("/tmp/clustermap-rgd.state").delete();
+        stepRgd.invoke(gk, new Object[] {new Long(110500L), Boolean.FALSE});
+        same(stateCls, "etaCalls", 0, "with the car's own arrival time in the cockpit");
+        stateCls.getField("ownNavTab").set(null, "<121>NAV");
+        stateCls.getField("lastEtaValid").setBoolean(null, false);
+
+        /* 6h. Direct path: a new distance to the destination that could not be written goes
+         *     out later, without the arrow; an arrival time that could not be taken back is
+         *     still known at the route's end. */
+        writeFile("/tmp/gal_dualscreen.conf", "GAL_NAV_RGD_STATE=1\nCLUSTERMAP_RGD_PATH=direct\n");
+        refreshCfg.invoke(gk, new Object[] {new Long(120000L), Boolean.TRUE});
+        writeFile("/tmp/clustermap-rgd.state", left.replace("@", "" + ++n));
+        stepRgd.invoke(gk, new Object[] {new Long(120000L), Boolean.FALSE});
+        arrows = stateCls.getField("directManeuverCalls").getInt(null);
+        stateCls.getField("noDsi").setBoolean(null, true);
+        writeFile("/tmp/clustermap-rgd.state", left.replace("@", "" + ++n).replace("dest_dist_m=3200", "dest_dist_m=3100"));
+        stepRgd.invoke(gk, new Object[] {new Long(120100L), Boolean.FALSE});
+        stateCls.getField("noDsi").setBoolean(null, false);
+        stepRgd.invoke(gk, new Object[] {new Long(122600L), Boolean.FALSE});
+        if (((String) stateCls.getField("lastDirectCell0").get(null)).indexOf("3.1 km") < 0) {
+            throw new IllegalStateException("Direct HUD never got the new destination distance: "
+                    + stateCls.getField("lastDirectCell0").get(null));
+        }
+        same(stateCls, "directManeuverCalls", arrows, "with only the destination given again");
+        stateCls.getField("noKomo").setBoolean(null, true);
+        writeFile("/tmp/clustermap-rgd.state", noArrival.replace("@", "" + ++n));
+        stepRgd.invoke(gk, new Object[] {new Long(122700L), Boolean.FALSE});
+        stateCls.getField("noKomo").setBoolean(null, false);
+        zero(stateCls);
+        new File("/tmp/clustermap-rgd.state").delete();
+        stepRgd.invoke(gk, new Object[] {new Long(122800L), Boolean.FALSE});
+        same(stateCls, "etaCalls", 1, "at the end of a direct route that kept its arrival time");
+        writeFile("/tmp/gal_dualscreen.conf", "GAL_NAV_RGD_STATE=1\n");
+        refreshCfg.invoke(gk, new Object[] {new Long(122900L), Boolean.TRUE});
         cfgRead.setLong(gk, 0L);
 
         /* 7. Mid-route USB cable yank + Android Auto 1-hour highway silence (no CarPlay files):
@@ -732,9 +1241,15 @@ public class RunRgdTest {
         String logText = readLog();
         if (logText.indexOf("RGD stock re-assert") < 0
                 || logText.indexOf("RGD reroute hold") < 0
+                || logText.indexOf("the car's own navigation is guiding too") < 0
                 || logText.indexOf("writer pid 4242 exited") < 0
                 || logText.indexOf("supervisor exited") < 0) {
             throw new IllegalStateException("Expected diagnostic log entries missing:\n" + logText);
+        }
+
+        /* Logs get attached to public issues. */
+        if (logText.indexOf("George Street") >= 0 || logText.indexOf("Pitt Street") >= 0) {
+            throw new IllegalStateException("A road name is in the log");
         }
 
         System.out.println("GFXKEEP_RGD_STOCK_AND_DIRECT_OK");

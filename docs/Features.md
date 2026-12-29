@@ -33,6 +33,7 @@ Car support is a separate question: see
 | <a id="music-a3"></a>Android Auto cover art and track info | Audi A3 8V `P5089` | `CLUSTERMAP_AU37X_COVER=1` | #195 |
 | <a id="turn-info"></a>Android Auto turn arrow, distance and road name in the dials (and on a factory HUD) | VW, SEAT, Skoda | `CLUSTERMAP_TURN_INFO=1` | #119, discussion #197 |
 | <a id="waze-roundabout"></a>Waze roundabouts drawn from the exit number (no U-turn) | VW, SEAT, Skoda with turn info | Since v1.2.14, by itself | #216 |
+| <a id="audi-hud"></a><a id="look-aa-audi-hud"></a>Android Auto turn arrow, distance and bar on the factory HUD and in the cockpit; there also the distance and arrival time at the destination | Audi A6/A7 C7.5 `K3663`; `P3634` in test | `GAL_NAV_RGD_STATE=1`; for the destination also `GAL_DUALSCREEN_AAP_MINOR=6` (car-tested on one A6 `K3663`, Google Maps and Waze) | #215, #351 |
 | <a id="arrows-only"></a>Turn arrows only, without the map | Trains where the arrows jar fits | Green menu: switch to turn-by-turn arrows | #3 |
 | <a id="sharper-map"></a>Sharper map (whole frame, 720p, 1080p) | Larger cockpits | `CLUSTERMAP_FULL_FRAME`, `CLUSTERMAP_720P`, `CLUSTERMAP_1080P` | [FAQ](FAQ.md#hd-decoder) |
 | <a id="hw-decoder"></a>Hardware video decoder | On by itself on `P4521`, `K4525`, A3 8V; others after the check | Green menu `ClusterMapAndroidAuto` | #125 |
@@ -79,7 +80,6 @@ Asked recently; the answer is in the issue when there is one.
 
 | Request | Issues |
 |---|---|
-| <a id="look-aa-audi-hud"></a>Android Auto turn arrows on the Audi A6/A7 factory HUD and cluster | #215 |
 | <a id="look-roundabout-no-map"></a>Wrong roundabout arrows on a cockpit without map view (Google Maps) | discussion #221 |
 | <a id="look-roller-presets"></a>Steering-wheel roller to step through map presets | #205 |
 | <a id="look-hud-next"></a>Next manoeuvre on the VW HUD before the last 200 m | discussion #229 |

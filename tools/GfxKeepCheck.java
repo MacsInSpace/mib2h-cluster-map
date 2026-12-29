@@ -72,6 +72,7 @@ public final class GfxKeepCheck {
             checkMethod(csType, "setRouteInfo", "([Lorg/dsi/ifc/komoview/RouteInfoElement;)", false, false);
             checkMethod(csType, "updateDistanceToDestination", "(I)", true, false);
             checkMethod(csType, "updateRemainingTravelTime", "(ZJ)", true, false);
+            checkMethod(csType, "updateArrivalTime", "(ZJ)", true, false);
             checkMethod(csType, "setDefaultValues", "()", true, false);
 
             String cilType = checkMethodReturnClass(csType, "getClusterInputListener", "()");
@@ -148,6 +149,13 @@ public final class GfxKeepCheck {
 
         checkMethod("de/audi/atip/hmi/combi/ddp2/CombiSignConverter", "convertSign", "(I)", false, true);
         checkMethod("de/audi/atip/hmi/combi/ddp2/CombiElementBankDDP2", "getInstance", "()", false, true);
+        String flagType = checkMethodReturnClass("de/audi/atip/hmi/combi/ddp2/CombiElementBankDDP2", "getFlag", "(I)");
+        if (flagType != null) {
+            checkMethod(flagType, "getText", "()Ljava/lang/String;", false, false);
+        }
+        checkField("de/audi/tghu/navi/app/cluster/ClusterService", "etaDateMetric",
+                "Lde/audi/atip/metrics/DateMetric;", true);
+        checkMethod("de/audi/atip/metrics/DateMetric", "getTimeFormat", "()I", false, false);
         String intElemType = checkMethodReturnClass("de/audi/atip/hmi/combi/ddp2/CombiElementBankDDP2", "getIntegerElementAt", "(II)");
         if (intElemType != null) {
             checkMethod(intElemType, "setValue", "(I)", false, false);

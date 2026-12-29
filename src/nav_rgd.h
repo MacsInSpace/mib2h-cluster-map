@@ -23,6 +23,12 @@ typedef struct nav_rgd {
     int driving_side;      /* 0 right, 1 left, -1 not known yet */
     int dist_present;
     unsigned dist_m;
+    int dest_present;      /* metres to the first destination, from a 1.6+ phone only */
+    unsigned dest_m;
+    int rem_present;       /* seconds to it */
+    unsigned rem_sec;
+    int arrive_present;    /* the arrival there, as the phone writes it */
+    unsigned arrive_min;   /* minutes after midnight, 0..1439 */
     char road[NAV_RGD_ROAD_MAX];
 } nav_rgd;
 
@@ -31,7 +37,8 @@ NAV_RGD_HIDDEN void nav_rgd_reset(nav_rgd *s);
 /*
  * One message from the NavigationStatus service, starting with its two-byte
  * id, in the 1.2 form (0x8003 status, 0x8004 next turn, 0x8005 distance;
- * nav_translate has already turned 1.6+ messages into these).
+ * nav_translate has already turned 1.6+ messages into these), or a 1.6+
+ * phone's own 0x8007, of which only the destination is read.
  * Returns 1 if the state changed, 0 if not, -1 if the message is not one of these.
  */
 NAV_RGD_HIDDEN int nav_rgd_feed(nav_rgd *s, const unsigned char *m, unsigned n);

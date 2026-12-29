@@ -35,17 +35,28 @@ const nav_translate_info *nav_translate_last(void) { return &g_last; }
 /* ---- a bounded protobuf reader ------------------------------------------ */
 typedef struct { const unsigned char *p, *e; } pb;
 
+/* Set when a message turns out broken: a number cut short must not become 0 m to the turn. */
+static int g_broken;
+
+static void pb_break(pb *s)
+{
+    g_broken = 1;
+    s->p = s->e;
+}
+
+/* As pb_num in nav_rgd.c: a number past 32 bits (a 10-byte negative) saturates; callers range-check. */
 static unsigned pb_var(pb *s)
 {
-    unsigned v = 0u;
-    int sh = 0;
-    while (s->p < s->e) {
+    unsigned long long n = 0u;
+    int sh;
+    for (sh = 0; sh < 70 && s->p < s->e; sh += 7) {
         unsigned char b = *s->p++;
-        if (sh <= 28) v |= (unsigned)(b & 0x7fu) << sh;
-        if (!(b & 0x80u)) break;
-        sh += 7;
+        if (sh == 63 && b > 1u) break;
+        n |= (unsigned long long)(b & 0x7fu) << sh;
+        if (!(b & 0x80u)) return n > 0xffffffffu ? 0xffffffffu : (unsigned)n;
     }
-    return v;   /* a 10-byte negative saturates; callers range-check */
+    pb_break(s);
+    return 0u;
 }
 
 static int pb_tag(pb *s, unsigned *f, unsigned *w)
@@ -62,7 +73,7 @@ static int pb_tag(pb *s, unsigned *f, unsigned *w)
 static int pb_sub(pb *s, pb *o)
 {
     unsigned n = pb_var(s);
-    if (n > (unsigned)(s->e - s->p)) return 0;
+    if (n > (unsigned)(s->e - s->p)) { pb_break(s); return 0; }
     o->p = s->p;
     o->e = s->p + n;
     s->p += n;
@@ -71,19 +82,21 @@ static int pb_sub(pb *s, pb *o)
 
 static void pb_skip(pb *s, unsigned w)
 {
-    unsigned left = (unsigned)(s->e - s->p), n;
+    unsigned n;
     if (w == 0u) { (void)pb_var(s); return; }
-    if (w == 2u) { n = pb_var(s); left = (unsigned)(s->e - s->p); s->p += n < left ? n : left; return; }
-    if (w == 5u) { s->p += left >= 4u ? 4u : left; return; }
-    if (w == 1u) { s->p += left >= 8u ? 8u : left; return; }
-    s->p = s->e;  /* unknown wire type: stop rather than run off the end */
+    if (w == 2u) n = pb_var(s);
+    else if (w == 5u) n = 4u;
+    else if (w == 1u) n = 8u;
+    else { pb_break(s); return; }  /* unknown wire type: stop rather than run off the end */
+    if (n > (unsigned)(s->e - s->p)) pb_break(s);
+    else s->p += n;
 }
 
 /* A string field, cut to fit, without the newlines a cockpit line cannot show. */
 static unsigned pb_str(pb *s, char *dst, unsigned cap)
 {
     unsigned n = pb_var(s), i, j = 0u;
-    if (n > (unsigned)(s->e - s->p)) n = (unsigned)(s->e - s->p);
+    if (n > (unsigned)(s->e - s->p)) { pb_break(s); n = 0u; }
     for (i = 0u; i < n; ++i) {
         char c = (char)s->p[i];
         if (c == '\n' || c == '\r' || c == '\t') c = ' ';
@@ -217,9 +230,29 @@ static void parse_step(pb s, turn *t)
 }
 
 /* Distances survive between messages: an "unknown" 0x8007 keeps the last
- * good countdown on the cockpit instead of blanking it. */
+ * good countdown on the cockpit instead of blanking it. Not past the turn, the
+ * route's end or the session's: the next would start with the old one's. */
 static unsigned g_meters, g_seconds;
 static int g_have_distance;
+static turn g_turn;   /* the one the distance belongs to */
+
+static void forget_distance(void)
+{
+    g_meters = g_seconds = 0u;
+    g_have_distance = 0;
+}
+
+static int same_turn(const turn *a, const turn *b)
+{
+    return a->event == b->event && a->side == b->side && a->number == b->number &&
+           a->angle == b->angle && strcmp(a->road, b->road) == 0;
+}
+
+void nav_translate_reset(void)
+{
+    forget_distance();
+    memset(&g_turn, 0, sizeof g_turn);
+}
 
 /* NavigationCurrentPosition { step=1 { distance=1 { meters=1 }; time_to_step_seconds=2 } } */
 static int parse_position(pb s)
@@ -244,7 +277,7 @@ static int parse_position(pb s)
                 }
             } else if (df == 2u && dw == 0u) {
                 v = pb_var(&d);
-                if (v <= 1000000u) { g_seconds = v; got = got_time = 1; }
+                if (v <= 1000000u) { g_seconds = v; got_time = 1; }
             } else {
                 pb_skip(&d, dw);
             }
@@ -274,6 +307,7 @@ int nav_translate(const unsigned char *in, unsigned in_len,
     memset(&g_last, 0, sizeof g_last);
     g_last.from_id = id;
     g_last.status = -1;
+    g_broken = 0;
 
     if (id == 0x8006u) {
         /* NavigationState { repeated NavigationStep steps=1; ... }: the first step is the next turn */
@@ -289,7 +323,7 @@ int nav_translate(const unsigned char *in, unsigned in_len,
                 pb_skip(&s, w);
             }
         }
-        if (!have) return NAV_TRANSLATE_DROP;
+        if (!have || g_broken) return NAV_TRANSLATE_DROP;
         pw_byte(&o, 0x80u);
         pw_byte(&o, 0x04u);
         if (t.road_len > 0u) pw_string(&o, 1u, t.road, t.road_len);
@@ -298,6 +332,8 @@ int nav_translate(const unsigned char *in, unsigned in_len,
         if (t.number > 0u) pw_uint(&o, 5u, t.number);
         if (t.angle > 0u) pw_uint(&o, 6u, t.angle);
         if (o.full) return NAV_TRANSLATE_PASS;
+        if (!same_turn(&t, &g_turn)) forget_distance();
+        g_turn = t;
         g_last.to_id = 0x8004u;
         g_last.event = t.event;
         g_last.side = t.side;
@@ -305,7 +341,15 @@ int nav_translate(const unsigned char *in, unsigned in_len,
         return (int)o.n;
     }
     if (id == 0x8007u) {
-        if (!parse_position(s)) return NAV_TRANSLATE_DROP;
+        unsigned meters = g_meters, seconds = g_seconds;
+        int had = g_have_distance, have = parse_position(s);
+        if (g_broken) {   /* the last good distance stays for the next message */
+            g_meters = meters;
+            g_seconds = seconds;
+            g_have_distance = had;
+            return NAV_TRANSLATE_DROP;
+        }
+        if (!have) return NAV_TRANSLATE_DROP;
         pw_byte(&o, 0x80u);
         pw_byte(&o, 0x05u);
         pw_uint(&o, 1u, g_meters);
@@ -322,6 +366,8 @@ int nav_translate(const unsigned char *in, unsigned in_len,
         while (pb_tag(&s, &f, &w)) {
             if (f == 1u && w == 0u) {
                 unsigned v = pb_var(&s);
+                if (g_broken) return NAV_TRANSLATE_PASS;
+                if (v != 1u && v != 3u) nav_translate_reset();
                 if (v != 3u) return NAV_TRANSLATE_PASS;
                 pw_byte(&o, 0x80u);
                 pw_byte(&o, 0x03u);
