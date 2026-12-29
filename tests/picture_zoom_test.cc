@@ -108,17 +108,32 @@ int main() {
     check("kept areas: none as shipped, bad lines ignored", zoom_keeps() == 0);
     zoom_conf_key("CLUSTERMAP_CARPLAY_PICTURE_ZOOM_KEEP", "25,0,50,20/0,50,100,50");
     check("two kept areas", zoom_keeps() == 2);
-    float v[12];
-    zoom_keep_coords(0, window, whole, v, t);
-    const float v0[12] = {-0.5f, 0.5f, 0, 0.5f, 0.5f, 0, 0.5f, 0.3f, 0, -0.5f, 0.3f, 0};
-    const float t0[8] = {0.25f, 0, 0.75f, 0, 0.75f, 0.2f, 0.25f, 0.2f};
-    bool same = true;
-    for (int i = 0; i < 12; ++i) same = same && fabsf(v[i] - v0[i]) < 1e-5f;
-    for (int i = 0; i < 8; ++i) same = same && fabsf(t[i] - t0[i]) < 1e-5f;
-    check("a kept area: same place, same size", same);
-    zoom_keep_coords(1, window, margins, v, t);
-    check("with margins too", fabsf(t[0] - 0.1f) < 1e-5f && fabsf(t[1] - 0.5f) < 1e-5f &&
-                              fabsf(t[4] - 0.9f) < 1e-5f && fabsf(t[5] - 0.8f) < 1e-5f);
+    /* window: the picture is 1000 x 250 of a 1000 x 500 window */
+    float v[ZOOM_KEEP_POINTS * 3], kt[ZOOM_KEEP_POINTS * 2];
+    for (int k = 0; k < 2; ++k) {
+        const float* in = k ? margins : whole;
+        zoom_keep_coords(0, window, in, 1000, 500, v, kt);
+        float l = 9, r = -9, top = 9, bot = -9;
+        bool same = true, convex = true;
+        for (int p = 0; p < ZOOM_KEEP_POINTS; ++p) {
+            float x = (v[p * 3] + 1) / 2, y = 0.5f - v[p * 3 + 1];
+            l = fminf(l, x); r = fmaxf(r, x); top = fminf(top, y); bot = fmaxf(bot, y);
+            same = same && fabsf(kt[p * 2] - (in[0] + (in[4] - in[0]) * x)) < 1e-5f &&
+                   fabsf(kt[p * 2 + 1] - (in[1] + (in[5] - in[1]) * y)) < 1e-5f;
+            int q = (p + 1) % ZOOM_KEEP_POINTS, o = (p + 2) % ZOOM_KEEP_POINTS;
+            convex = convex && (v[q * 3] - v[p * 3]) * (v[o * 3 + 1] - v[q * 3 + 1]) -
+                               (v[q * 3 + 1] - v[p * 3 + 1]) * (v[o * 3] - v[q * 3]) <= 1e-6f;
+        }
+        check(k ? "with margins too" : "a kept area: same place, same size", same);
+        check("fills its area, no more", fabsf(l - 0.25f) < 1e-5f && fabsf(r - 0.75f) < 1e-5f &&
+                                         fabsf(top) < 1e-5f && fabsf(bot - 0.2f) < 1e-5f);
+        check("a shape a triangle fan can draw", convex);
+    }
+    check("corners are round: 10 pixels both ways", fabsf(v[0] - -0.5f) < 1e-5f && fabsf(v[1] - 0.46f) < 1e-5f &&
+          fabsf(v[(ZOOM_KEEP_ARC - 1) * 3] - -0.48f) < 1e-5f && fabsf(v[(ZOOM_KEEP_ARC - 1) * 3 + 1] - 0.5f) < 1e-5f);
+    zoom_conf_key("CLUSTERMAP_CARPLAY_PICTURE_ZOOM_KEEP", "32,80,37,6");
+    zoom_keep_coords(0, window, whole, 1000, 500, v, kt);
+    check("a low area gets round ends", fabsf(v[1] - (0.5f - 0.83f)) < 1e-5f);
     roll(32);
     check("not drawn over the whole picture", zoom_poll() && zoom_keeps() == 0);
 

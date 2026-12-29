@@ -901,8 +901,8 @@ picture (to zoom out, see `_START`). While it is on,
 Apple Maps and Google Maps are zoomed this way too.
 `CLUSTERMAP_CARPLAY_FRAME_SCALE=130` keeps it sharper. Not with Audi's
 hardware decoder drawing straight to the cockpit: there the roller asks the
-iPhone as before. Car-tested on a Skoda `P4526` by iNviNho (#385); `_START` and
-`_KEEP` are not car-tested yet.
+iPhone as before. Car-tested on a Skoda `P4526` by iNviNho (#385), with
+`_START` and `_KEEP`; their rounded corners are not car-tested yet.
 
 `CLUSTERMAP_CARPLAY_PICTURE_ZOOM_CENTER` (shipped: `50,60`) is the point that
 stays put, in percent of the picture from its left and top edges. Set it on
@@ -917,10 +917,13 @@ decoding time; if the map stutters, use the smaller pair.
 
 `CLUSTERMAP_CARPLAY_PICTURE_ZOOM_KEEP` (shipped: none) lists up to 4 areas that
 are not zoomed, for the turn and arrival cards: `left,top,width,height` in
-percent of the whole picture, with a `/` between two, for example
-`20,0,60,20/20,80,60,15`. Measure them zoomed all the way out. The iPhone
-sends one flat picture, so with no card there that part of the map is shown
-not zoomed.
+percent of the whole picture, with a `/` between two. Measure them zoomed all
+the way out, and make them no larger than the card: `32,80,37,7` is about the
+arrival bar on a Skoda `P4526` with `FRAME_SCALE=160`. The corners are
+rounded like the card's. The iPhone sends one flat picture with the cards in
+it, so with no card there that part of the map is shown not zoomed.
+To zoom all of it, turn the cards off instead: `CLUSTERMAP_CARPLAY_VIEW=map`
+and `CLUSTERMAP_CARPLAY_ETA=no`, if the map app follows them.
 
 `/tmp/stream-player-carplay.log` says `picture zoom: on`, then each level.
 

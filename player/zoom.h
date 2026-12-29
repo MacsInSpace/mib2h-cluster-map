@@ -150,17 +150,32 @@ static void zoom_coords(const float in[8], float out[8]) {
 /* The kept areas to draw over the zoomed picture. */
 static int zoom_keeps() { return g_zoomLevel > 0 ? g_zoomKeeps : 0; }
 
-/* Area i: its corners in the window (v, x y z) and in the texture (t), from
- * the whole picture's. */
-static void zoom_keep_coords(int i, const float vin[12], const float tin[8], float v[12], float t[8]) {
+/* Area i as a triangle fan with rounded corners, like the cards, so that no
+ * square of unzoomed map shows around one: its points in the window (v, x y z)
+ * and in the texture (t), from the whole picture's. A low area, such as the
+ * arrival bar, gets round ends. winW, winH: the window in pixels. */
+#define ZOOM_KEEP_ARC 7                       /* points in a corner */
+#define ZOOM_KEEP_POINTS (4 * ZOOM_KEEP_ARC)
+#define ZOOM_KEEP_RADIUS 0.04f                /* of the picture's height */
+static void zoom_keep_coords(int i, const float vin[12], const float tin[8], int winW, int winH,
+                             float v[ZOOM_KEEP_POINTS * 3], float t[ZOOM_KEEP_POINTS * 2]) {
     const int* k = g_zoomKeep[i];
-    for (int c = 0; c < 4; ++c) {
-        float x = (float)(k[0] + (c == 1 || c == 2 ? k[2] : 0)) / 100.0f;
-        float y = (float)(k[1] + (c >= 2 ? k[3] : 0)) / 100.0f;
-        v[c * 3] = vin[0] + (vin[6] - vin[0]) * x;
-        v[c * 3 + 1] = vin[1] + (vin[7] - vin[1]) * y;
-        v[c * 3 + 2] = 0.0f;
-        t[c * 2] = tin[0] + (tin[4] - tin[0]) * x;
-        t[c * 2 + 1] = tin[1] + (tin[5] - tin[1]) * y;
+    float x0 = (float)k[0] / 100.0f, w = (float)k[2] / 100.0f;
+    float y0 = (float)k[1] / 100.0f, h = (float)k[3] / 100.0f;
+    float aspect = fabsf((vin[6] - vin[0]) * (float)winW) / fabsf((vin[7] - vin[1]) * (float)winH);
+    float ry = ZOOM_KEEP_RADIUS;
+    if (ry > h / 2) ry = h / 2;
+    if (ry > w * aspect / 2) ry = w * aspect / 2;
+    float rx = ry / aspect;
+    for (int p = 0; p < ZOOM_KEEP_POINTS; ++p) {
+        int c = p / ZOOM_KEEP_ARC;            /* top left, top right, bottom right, bottom left */
+        float a = 1.5707963f * ((float)(c + 2) + (float)(p % ZOOM_KEEP_ARC) / (float)(ZOOM_KEEP_ARC - 1));
+        float x = (c == 1 || c == 2 ? x0 + w - rx : x0 + rx) + rx * cosf(a);
+        float y = (c >= 2 ? y0 + h - ry : y0 + ry) + ry * sinf(a);
+        v[p * 3] = vin[0] + (vin[6] - vin[0]) * x;
+        v[p * 3 + 1] = vin[1] + (vin[7] - vin[1]) * y;
+        v[p * 3 + 2] = 0.0f;
+        t[p * 2] = tin[0] + (tin[4] - tin[0]) * x;
+        t[p * 2 + 1] = tin[1] + (tin[5] - tin[1]) * y;
     }
 }
