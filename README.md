@@ -147,7 +147,7 @@ step-by-step for porting your own car.
 | [Settings page](docs/SettingsPage.md) | The page on the car's own screen (test): switching it on, which cars |
 | [CarPlay](docs/CarPlay.md) | The CarPlay map: design, status, testing |
 | [Development](docs/Development.md) | How it works, what was learned, adding a firmware, building |
-| [Native wireless](docs/research/wireless.md) | Why the unit itself won't do wireless Android Auto or CarPlay (2.4 GHz only), and the tests |
+| [Wireless](https://github.com/mib2h/mib2h-wireless) | Wireless Android Auto and CarPlay without a dongle: its own project, only test builds so far ([our first tests](docs/research/wireless.md)) |
 | [Contributing](CONTRIBUTING.md) | Forks, pull requests, using an AI assistant, and porting your own car |
 
 ## Reporting a problem
