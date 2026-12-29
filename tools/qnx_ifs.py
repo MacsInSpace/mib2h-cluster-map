@@ -5,24 +5,59 @@
     python3 -I tools/qnx_ifs.py IMAGE get PATH OUTFILE
 
 IMAGE may also be an LZOZ-packed image (mifs-stage2.img): it is unpacked in
-memory first (tools/lzoz.py). Layout per QNX's <sys/image.h>: an image_header
+memory first (tools/lzoz.py). Or the first boot image (mifs-stage1.img), which
+holds the shell, "on" and the start-up script: a zlib stream behind one page of
+sizes and checksums (format: harman-f's MHI2-MHI2Q-MH2P-Firmware-Toolkit). In it
+the file system comes after the kernel, whose own text says "imagefs" too, so
+the header's sizes have to make sense. Layout per QNX's <sys/image.h>: an image_header
 ("imagefs", flags, image_size, hdr_dir_size, dir_offset, ...) and, from
 dir_offset, image_dirent records: a 24-byte attr (size, extattr_offset, ino,
 mode, gid, uid, mtime) then, for files, offset and size (from the header) and
 the path. A record of size 0 ends the list. Little-endian unless flag 1.
 """
-import os, struct, sys
+import os, struct, sys, zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lzoz  # noqa: E402
+
+
+STAGE1 = bytes.fromhex("41ff44ff4fff44ff")
+
+
+def stage1(data):
+    """The kernel and its file system out of mifs-stage1.img. Stops when the checksum does not fit."""
+    size, page = struct.unpack_from("<I", data, 8)[0], struct.unpack_from("<I", data, 36)[0]
+    if page not in (2048, 4096) or page + size > len(data):
+        raise ValueError("not a mifs-stage1 image")
+    packed = data[page:page + size]
+    if zlib.crc32(packed) != struct.unpack_from("<I", data, 0x264)[0]:
+        raise ValueError("mifs-stage1: the checksum does not fit")
+    return zlib.decompress(packed)
+
+
+def header(data):
+    """Where the file system starts: the first "imagefs" with sizes that fit, or -1."""
+    h = data.find(b"imagefs")
+    while h >= 0:
+        size, dirs, first = struct.unpack_from("<III", data, h + 8) if h + 20 <= len(data) else (0, 0, 0)
+        if 32 <= first < dirs < size <= len(data) - h:
+            return h
+        h = data.find(b"imagefs", h + 1)
+    return -1
 
 
 class Ifs:
     def __init__(self, data):
         if data[:4] == b"LZOZ":
             data = lzoz.unpack(data)
-        h = data.find(b"imagefs")
-        if h < 0 or h > 0x10000:
+        if data[:8] == STAGE1:
+            data = stage1(data)
+            h = header(data)
+        else:
+            h = data.find(b"imagefs")
+            if h > 0x10000:
+                h = -1
+        if h < 0:
             raise ValueError("no imagefs header")
         self.d = data
         self.h = h
@@ -47,7 +82,7 @@ class Ifs:
             elif kind == 0o120000:
                 soff, ssize = struct.unpack_from(self.e + "HH", self.d, body)
                 name = self.d[body + 4:o + size].split(b"\0", 1)[0]
-                target = self.d[body + soff:body + soff + ssize].decode("latin-1")
+                target = self.d[body + 4 + soff:body + 4 + soff + ssize].decode("latin-1")
                 yield name.decode("latin-1"), mode, ssize, "->" + target
             else:
                 skip = 8 if kind in (0o020000, 0o060000) else 0
