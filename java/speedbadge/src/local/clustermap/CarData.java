@@ -282,7 +282,9 @@ public final class CarData implements InvocationHandler, Runnable {
         boolean stored = asked != 0 && now >= asked && now - asked < STORED_MS;
         Object a = o == null ? null : o.getClass().getField("averageConsumption").get(o);
         Object n = o == null ? null : o.getClass().getField("valueCounter").get(o);
-        if (!stored) chart.bar(a == null ? -1f : chartLitres(a), now);
+        float whole = a == null ? -1f : chartLitres(a);
+        if (stored) chart.last(whole);
+        else chart.bar(whole, now);
         log(new StringBuffer(80).append(stored ? "chart: the last bar" : "chart: a bar finished").append(a == null ? "" :
                 new StringBuffer(48).append(", ").append(number(a, "consumptionValue")).append(" unit ")
                 .append((int) number(a, "consumptionUnit")).append(" state ").append((int) number(a, "state")).toString())

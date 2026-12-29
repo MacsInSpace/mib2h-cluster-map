@@ -324,6 +324,80 @@ public class Run {
         check("no bar ever: not for good", late, 0);
     }
 
+    static void missedAll(Class<?> fn) throws Exception {
+        int found = 0, seen = 0, off = 0, far = 0;
+        for (int at = 100; at <= 1500; at += 200) {
+            int[] of = missed(fn, at, true);
+            if (of[0] > 300) found++;
+            seen += of[0];
+            off += of[1];
+            far += of[2];
+        }
+        check("a missed bar begin is found out in " + found + " of 8 starts, at least half", found >= 4, true);
+        check("then right to 1.5 l/100 km in 85 of 100, to 4 in 95: of " + seen + " " + off + " and " + far + " are off",
+                off < seen * 15 / 100 && far < seen * 5 / 100, true);
+    }
+
+    /* The unit starts in the middle of a bar, which the car says only at the next one: it is found out
+       from the values (MissedBar), not always, but then mostly right; not from a chart that does not fade.
+       Readings while it was found: all, off by more than 1.5, by more than 4 l/100 km. */
+    static int[] missed(Class<?> fn, int start, boolean fades) throws Exception {
+        Constructor<?> make = fn.getDeclaredConstructor();
+        make.setAccessible(true);
+        Object f = make.newInstance();
+        Method speed = fn.getDeclaredMethod("speed", float.class, long.class), value = fn.getDeclaredMethod("average", float.class, long.class);
+        Method bar = fn.getDeclaredMethod("bar", float.class, long.class), last = fn.getDeclaredMethod("last", float.class);
+        Method tenths = fn.getDeclaredMethod("tenths", long.class), guessed = fn.getDeclaredMethod("guessed"), trip = fn.getDeclaredMethod("trip", long.class);
+        for (Method m : new Method[] {speed, value, bar, last, tenths, guessed, trip}) m.setAccessible(true);
+        double km = 0, l = 0, v = 0, was = 0, from = 9, seenKm = 0, seenL = 0;
+        double[] lit = new double[6001], way = new double[6001];
+        int first = 0, seen = 0, off = 0, far = 0;
+        last.invoke(f, (float) from);
+        for (int i = 1; i <= 6000; i++) {                   // tenths of a second, two bars
+            long now = 5000000L + i * 100L;
+            if (i == 3001) {
+                from = l / km * 100;
+                bar.invoke(f, (float) from, now);
+                km = l = 0;
+            }
+            double want = i % 700 < 90 ? 0 : 40 + 25 * ((i / 700) % 3);
+            was = v;
+            v += Math.max(-0.7, Math.min(0.45, want - v));
+            double gain = (v - was) * 10, hour = v < 3 ? 1.2 : gain < -2 ? 0 : 1.2 + 0.04 * v + 0.035 * v * Math.max(gain, -1);
+            hour = Math.max(0, hour);
+            km += v / 36000;
+            l += hour / 36000;
+            way[i] = way[i - 1] + v / 36000;
+            lit[i] = lit[i - 1] + hour / 36000;
+            double part = fades ? Math.min(1, ((i - 1) % 3000 + 5) / 3000.0) : 1, a = km > 0 ? Math.min(655.34, l / km * 100) : 655.34;
+            if (i < start) continue;
+            seenKm += v / 36000;
+            seenL += hour / 36000;
+            if (i % 10 == 0) speed.invoke(f, (float) v, now);
+            if (i % 5 == 0) value.invoke(f, (float) (Math.round((from + (a - from) * part * part) * 100) / 100.0), now);
+            int got = (Integer) tenths.invoke(f, now);
+            if (i > 3000 || got == -99999 || (Boolean) guessed.invoke(f)) continue;
+            if (first == 0) first = i - start;
+            if (v < 30) continue;
+            double low = 99, high = 0;
+            for (int w = 10; w <= 50; w += 5) for (int late = 0; late <= 15 && i - late - w > 0; late += 5) {
+                double u = (lit[i - late] - lit[i - late - w]) / (way[i - late] - way[i - late - w]) * 100;
+                low = Math.min(low, u);
+                high = Math.max(high, u);
+            }
+            seen++;
+            double miss = Math.max(low - got / 10.0, got / 10.0 - high);
+            if (miss > 1.5) off++;
+            if (miss > 4) far++;
+        }
+        String said = (fades ? "a missed bar begin, " + start / 10 + " s late: found after " : "a chart that does not fade, found after ") + first / 10 + " s, " + off + " of " + seen + " off by more than 1.5, " + far + " by more than 4";
+        if (fades) System.out.println("      " + said);
+        else check(said, first == 0, true);
+        double own = (Integer) trip.invoke(f, 5600000L) / 10.0;
+        if (fades) check("and the average of what was seen " + own, Math.abs(own - seenL / seenKm * 100) < 1.2, true);
+        return new int[] {seen, off, far};
+    }
+
     /* A chart that does not fade: nothing instead of a wrong number, the average still right;
        and one that fades again after it is believed again. */
     static void strange(Class<?> fn) throws Exception {
@@ -634,6 +708,8 @@ public class Run {
         nowFuel.consumptionValue = 8f;
         strange(jar.loadClass("local.clustermap.FuelNow"));
         cold(jar.loadClass("local.clustermap.FuelNow"));
+        missedAll(jar.loadClass("local.clustermap.FuelNow"));
+        missed(jar.loadClass("local.clustermap.FuelNow"), 500, false);
         // Rolling before anything is measured: said to be an estimate.
         nowData = carData(cd, "auto");
         going.vehicleSpeed.speedValue = 0f;

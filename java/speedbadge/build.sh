@@ -41,7 +41,7 @@ fi
 OURS=('local/clustermap/SpeedBadge.class' 'local/clustermap/CarSpeed.class' 'local/clustermap/CarSign.class'
       'local/clustermap/SpeedPlace.class' 'local/clustermap/SpeedPlaceFilter.class'
       'local/clustermap/CarClock.class'
-      'local/clustermap/CarData.class' 'local/clustermap/FuelNow.class')
+      'local/clustermap/CarData.class' 'local/clustermap/FuelNow.class' 'local/clustermap/MissedBar.class')
 
 if [ -n "${IBM_JDK_DIR:-}" ]; then
     [ -x "$IBM_JDK_DIR/bin/javac" ] || { echo "ERROR: no javac in IBM_JDK_DIR=$IBM_JDK_DIR"; exit 1; }

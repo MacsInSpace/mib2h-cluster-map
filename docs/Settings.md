@@ -294,7 +294,8 @@ its consumption chart; the last seconds are worked out from that and the speed
 engine off (start-stop). For about 20 seconds every 5 minutes, when the chart begins a new
 bar, it is a guess from the speed and what was measured just before. Below 30 km/h and just after
 a stop it is over the last 5 to 10 metres, or every start would show 99.9. After the unit's
-start it can take up to 5 minutes until there is a value from the car: rolling, the number is an estimate from the
+start the bar's own begin is not known, as the car does not repeat it. It is worked out from the values, often within
+one or two minutes of driving, else it takes until the next bar, up to 5 minutes. Rolling, the number is an estimate from the
 speed until then and has a `~` before it (`~8.3`, `~25`); standing, there is none. Until the car gives its average since the start, Ø is worked out the
 same way from this start of the unit, so it can differ from the dash. Another car's chart may work
 differently: a value that does not fit is noticed, and the consumption right now is then left out. The bar ends at the

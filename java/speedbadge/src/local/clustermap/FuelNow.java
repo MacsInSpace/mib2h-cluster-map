@@ -25,7 +25,8 @@ package local.clustermap;
  * idling stays. It is not known (NONE) only
  *  - until the first bar change when the unit starts in the middle of a bar:
  *    neither its age nor its distance is known. But a value that jumps up is
- *    a new start of the chart, without a fade, from there on;
+ *    a new start of the chart, without a fade, from there on. And MissedBar
+ *    may find out when it began from the values themselves;
  *  - in the first metres after that.
  * Rolling, the bare guess stands in there (estimated()): the player shows it as
  * "about". Over 10 seconds half of them are within 1.2 to 2.9 l/100 km (four drives).
@@ -85,6 +86,15 @@ final class FuelNow {
     private long knownAt;               // when that was
     private boolean coasting;           // no fuel then, and not faster since
     private boolean strange, oddBar;    // a value the fade does not allow: not a chart as above; in this bar
+    private MissedBar missed = new MissedBar();     // until the first bar change
+    private boolean found;              // the running bar's begin is from there
+    private float stored = -1f;         // the finished bar's average, as the car had kept it
+    private double likely, wayBefore;   // litres since the start by the speed alone; km in this bar before the start
+
+    /** The last finished bar's average, which the car says at the start: not when it was. */
+    synchronized void last(float a) {
+        if (kind == UNKNOWN && a >= 0f) stored = Math.min(a, MOST);
+    }
 
     /** The speed, in km/h. */
     synchronized void speed(float v, long now) {
@@ -105,8 +115,13 @@ final class FuelNow {
     synchronized void average(float a, long now) {
         move(now);
         boolean fits = fits(a, now);
+        if (!fits && found) {           // it was not that begin after all
+            lose();
+            fits = true;
+        }
         if ((kind == UNKNOWN || !fits) && value >= 0f && a > JUMP && a > 3 * value) {
             kind = PLAIN;
+            missed = null;
             dist = 0;
             n = from = 0;
         } else if (!fits) {
@@ -119,11 +134,49 @@ final class FuelNow {
         began = false;
         value = a;
         sample(now);
+        if (missed == null || stored < 0f || spokeAt == 0) return;
+        missed.add(now, value, dist - wayBefore, likely);
+        if (found && missed.wrong(stored)) lose();
     }
+
+    /* The running bar began before the unit did: when? */
+    private void seek() {
+        if (missed == null || !missed.step(stored)) return;
+        dist += missed.way - wayBefore;
+        wayBefore = missed.way;
+        barAt = missed.began + AGE_MS;
+        before = stored;
+        kind = FADED;
+        if (!found) n = from = 0;
+        found = true;
+        /* what the last samples were worth is another now */
+        for (int i = Math.max(from, n - SIZE); i < n; i++) {
+            km[i % SIZE] = missedKm[i % SIZE] + wayBefore;
+            used[i % SIZE] = Math.max(0, before + (missedValue[i % SIZE] - before) / fade(at[i % SIZE])) * km[i % SIZE] / 100;
+        }
+    }
+
+    private void lose() {
+        found = false;
+        kind = UNKNOWN;
+        dist -= wayBefore;
+        wayBefore = 0;
+        knownAt = 0;                    // an estimate again
+        n = from = 0;
+    }
+
+    private final double[] missedValue = new double[SIZE], missedKm = new double[SIZE];    // of the samples, while found
 
     /** A bar is finished with average a (negative: not said), the next one begins. */
     synchronized void bar(float a, long now) {
         move(now);
+        if (found) {
+            found = false;
+            kind = UNKNOWN;
+            dist -= wayBefore;
+            wayBefore = 0;
+        }
+        missed = null;
         long age = now - barAt;
         boolean whole = kind != FADED || Math.abs(age - BAR_MS) < LATE_MS;
         double last = strange || whole && a >= 0f ? a : now(now);
@@ -144,8 +197,8 @@ final class FuelNow {
     synchronized int trip(long now) {
         double a = now(now), d = allKm, u = allUsed;
         if (!strange && a >= 0 && a < CEILING && (kind != FADED || now - barAt >= START_MS)) {
-            d += dist;
-            u += a * dist;
+            d += dist - wayBefore;
+            u += a * (dist - wayBefore);
         }
         return d < TRIP_KM ? NONE : round(u / d);
     }
@@ -168,6 +221,7 @@ final class FuelNow {
     /** Tenths of l/100 km, or of litres an hour while standing; NONE when not known. */
     synchronized int tenths(long now) {
         move(now);
+        seek();
         if (value >= 0f && now - sampledAt >= SAMPLE_MS) sample(now);   // it comes only when it changes
         double v = speed, hour = measured();
         long dt = Math.min(Math.max(now - shownAt, 0), 1000L);
@@ -303,7 +357,7 @@ final class FuelNow {
         double a = now(now);
         return new StringBuffer(64).append(Math.round(value * 100f) / 100f).append(" over ")
                 .append(Math.round(dist * 1000) / 1000f).append(" at ").append(Math.round(speed)).append(", ")
-                .append(kind == FADED ? String.valueOf((now - barAt) / 1000) : kind == PLAIN ? "plain" : "?")
+                .append(found ? "found " : "").append(kind == FADED ? String.valueOf((now - barAt) / 1000) : kind == PLAIN ? "plain" : "?")
                 .append(" s, really ").append(a < 0 ? "-" : String.valueOf(Math.round(a * 100) / 100f)).toString();
     }
 
@@ -312,8 +366,12 @@ final class FuelNow {
     }
 
     private double fade(long now) {
-        if (kind != FADED) return 1;
-        double s = Math.max(0, Math.min(1, (now - barAt + AGE_MS) / (double) BAR_MS));
+        return kind != FADED ? 1 : fadeAt(now - barAt + AGE_MS);
+    }
+
+    /** How much of a bar's own average is in the car's value, that long after it began. */
+    static double fadeAt(long ms) {
+        double s = Math.max(0, Math.min(1, ms / (double) BAR_MS));
         return Math.max(1e-6, s * s);
     }
 
@@ -340,9 +398,11 @@ final class FuelNow {
             stoodAt += dt;
             if (knownAt != 0) knownAt += dt;
             firstAt += dt;
+            if (missed != null) missed.shift(dt);
             n = from = 0;
         } else if (movedAt != 0) {
             dist += speed * dt / 3600000.0;
+            if (missed != null) likely += (gain() < LOSS && speed > 20 ? 0 : guess()) * dt / 3600000.0;
             slow += (speed - slow) * Math.min(1, dt / 1500.0);
         }
         movedAt = now;
@@ -358,6 +418,8 @@ final class FuelNow {
         }
         used[n % SIZE] = a * dist / 100;
         km[n % SIZE] = dist;
+        missedValue[n % SIZE] = value;
+        missedKm[n % SIZE] = dist - wayBefore;
         at[n % SIZE] = now;
         n++;
     }
