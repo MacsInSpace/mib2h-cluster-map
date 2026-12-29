@@ -10,6 +10,9 @@ Harman MIB2 / MIB2.5 High head unit ("Discover Pro").
 `MHI2_`.** Not for MIB1, MIB2 Standard, MIB3 or `MHI2Q_`
 ([how to find it](docs/FAQ.md#find-train)).
 
+**News and test builds:** [Telegram channel](https://t.me/mib2h) · **Talk:** [Telegram chat](https://t.me/MIB2Htalk) ·
+**Faults:** [issues](https://github.com/mib2h/mib2h-cluster-map/issues), so they don't get lost
+
 | Phone | On the cluster |
 |---|---|
 | Android Auto | The Google Maps or Waze map, live. Working on many VW, SEAT, Skoda and Audi units |
