@@ -24,6 +24,7 @@ command -v docker >/dev/null || { echo "unit_sim: docker not found; skipped"; ex
 sh "$ROOT/tools/docker_image.sh" $IMG "$HERE"
 OUT=${UNIT_SIM_OUT:-$ROOT/build/unit_sim}; mkdir -p "$OUT/sim"
 cp "$HERE/make_unit.sh" "$HERE/scenarios.sh" "$OUT/sim/"
+cp "$ROOT/thirdparty/mib2-toolbox/NavActiveIgnore.jar" "$OUT/sim/NavActiveIgnore.toolbox.jar"
 PREV=${UNIT_SIM_PREV:-}
 if [ -z "$PREV" ]; then
     REPO=mib2h/mib2h-cluster-map

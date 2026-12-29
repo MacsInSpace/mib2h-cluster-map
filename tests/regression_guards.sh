@@ -359,11 +359,15 @@ done
 
 # 27. The toolbox's NavActiveIgnore.jar has its event numbers byte-reversed, so
 #     Android Auto's exit button left a black centre screen (#383). The build
-#     repairs it, and the installer replaces the old one.
+#     repairs it, and the installer replaces the old one. One class stays as
+#     shipped: v1.2.25 repaired it too and the cockpit's volume bar went
+#     missing outside the map view (#393), so that build is replaced as well.
 grep -q 'fix_swapped_ints.py" --check "$D/thirdparty/NavActiveIgnore.jar"' build_local.sh ||
     bad "build_local.sh packs NavActiveIgnore.jar without the repair (guard 27)"
 grep -q 'NAV_HAVE" = 27179' scripts/enable_hook.sh ||
     bad "the installer no longer replaces the old NavActiveIgnore.jar (guard 27)"
+grep -q 'NAV_HAVE" = 26285' scripts/enable_hook.sh ||
+    bad "the installer no longer replaces v1.2.25's NavActiveIgnore.jar (guard 27, #393)"
 
 # 28. Every add-on jar the installer can add (OWN_FEATURES) is also in the
 #     uninstall's list, or it would stay loaded after an uninstall.
