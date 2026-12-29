@@ -41,7 +41,8 @@ there for exactly that.
 Work in your own fork. When something works on your car, open a pull request:
 **fixes and new cars against `main`, new features against `next`.** Fix releases
 usually come every second Saturday, when there is something to fix. Features are
-collected on `next` for a bigger release now and then.
+collected and tested on `next`. They go to `main`, for a bigger release now and
+then, once they have worked in cars.
 
 - **One topic per pull request** (a firmware profile, a fix, a doc change).
 - **Say what car it ran on:** make, firmware train, what you tested (map up,
