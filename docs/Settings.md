@@ -286,8 +286,8 @@ once.
 `CLUSTERMAP_CAR_DATA=1` draws the consumption right now as a bar with its
 number, the average since the start (Ø) and the altitude (`player/car_data.h`,
 `CarData` in `ClusterMapSpeed.jar`). Car-tested
-on one A6 C7.5 (3.0 TDI) with Android Auto; the consumption right now is not compared with
-the dash's own yet. A car that does not send its
+on one A6 C7.5 (3.0 TDI) with Android Auto, where the consumption right now is by eye mostly
+the same as the dash's own. A car that does not send its
 consumption right now, such as the A6/A7 C7.5, still sends the running average of
 its consumption chart; the last seconds are worked out from that and the speed
 (`FuelNow`), up to a second late. Standing, the number is litres an hour (l/h), 0.0 with the
