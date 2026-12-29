@@ -9,8 +9,8 @@ through owners sending logs and photos from their own cars. Thank you, every
 one of you.
 
 It is still maintained, but more slowly: one person, with a day job, a few
-times a week rather than every day. Releases come when something new has been
-confirmed on a car, not daily. What would help most now is **contributors who
+times a week rather than every day. Fix releases usually come every second
+Saturday, bigger ones less often. What would help most now is **contributors who
 change the code directly**: people who port their own firmware, fix what they
 find, and send pull requests. If that could be you, the rest of this page is
 for you.
@@ -38,8 +38,11 @@ there for exactly that.
 
 ## Forks and pull requests
 
-Work in your own fork. When something works on your car, open a pull request
-against `main`:
+Work in your own fork. When something works on your car, open a pull request:
+**fixes and new cars against `main`, new features against `next`.** Fix releases
+usually come every second Saturday, when there is something to fix. Features are
+collected and tested on `next`. They go to `main`, for a bigger release now and
+then, once they have worked in cars.
 
 - **One topic per pull request** (a firmware profile, a fix, a doc change).
 - **Say what car it ran on:** make, firmware train, what you tested (map up,

@@ -124,8 +124,8 @@ language. Other questions: open an [issue](https://github.com/mib2h/mib2h-cluste
 The project began with one Golf, and that car has worked for a while. It now
 reaches VW, SEAT, Skoda and Audi units thanks to owners who sent logs and
 photos from their own cars. It is still maintained, but by one person with
-a day job, so replies come a few times a week rather than daily, and
-releases come when something is confirmed on a car.
+a day job, so replies come a few times a week rather than daily. Fix
+releases usually come every second Saturday, bigger ones less often.
 
 What would help most now is people who work on the code directly: port your
 own firmware in a fork (an AI assistant makes this far more approachable than
