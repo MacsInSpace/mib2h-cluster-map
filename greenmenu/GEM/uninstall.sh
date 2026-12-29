@@ -1,4 +1,7 @@
 #!/bin/sh
+# ssh host "command" gives no PATH, so dirname is missing (see enable_hook.sh).
+PATH=/proc/boot:/bin:/usr/bin:/usr/sbin:/sbin:/mnt/app/armle/bin:/mnt/app/armle/sbin:/mnt/app/armle/usr/bin:/mnt/app/armle/usr/sbin:$PATH
+export PATH
 . "`dirname "$0"`/common.sh"
 echo "Phone map on the digital cluster: uninstall and restore the original state"
 CONFIG=/mnt/system/etc/eso/production/smartphone_integrator.json
