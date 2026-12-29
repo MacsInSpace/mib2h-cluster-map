@@ -196,6 +196,7 @@ run the two tools on it, then `sh tests/regression_guards.sh`.
 | up to v1.2.24 | Android Auto's exit button left a black centre screen on VW, Skoda and SEAT (#383) | the toolbox's `NavActiveIgnore.jar` has its event numbers byte-reversed; the leave event reached nobody | guard 27 |
 | v1.2.24 | CarPlay covers never installed (#371, #374) | the installer searched the jar for a class name, which finds nothing on the unit; the simulator had text stand-ins | guard 26 |
 | v1.2.24; from v1.2.18 | `P3634`; `P0901`: a new install no longer keeps the map on a route (found in the code, no report) | the new `train` line had no `navignore` and `hidenav`, so it lost what it got as an unlisted A6/A7 | guard 24, rule 23 |
+| v1.2.25 (withdrawn) | the cockpit's volume bar late or missing outside the map view on VW, Skoda and SEAT (#393) | the #383 repair also covered `ChangeDataRateSequence`. The toolbox's version turns the data rate 1 into 2, so the factory's `ChangeDataRate` sees a mismatch and starts it again: without an end once the answers arrive. With the numbers reversed no answer came, and a 15 s timer held it back | guard 27; the class stays as shipped |
 
 The pattern in the last three: a value or a path that was right on the test
 car was written as a constant. When fixing one, search for every other place
