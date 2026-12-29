@@ -1,5 +1,6 @@
 <!-- Thanks for the pull request. The rules it is checked against are in
-CONTRIBUTING.md, "Rules for every pull request". -->
+CONTRIBUTING.md, "Rules for every pull request".
+A fix or a new car goes to main, a new feature to next. -->
 
 **What it does, and for which cars:**
 
