@@ -304,6 +304,10 @@ package() {
   python3 -I "$ROOT/tools/fix_swapped_ints.py" "$ROOT/thirdparty/mib2-toolbox/NavActiveIgnore.jar" "$D/thirdparty/NavActiveIgnore.jar" >/dev/null &&
      python3 -I "$ROOT/tools/fix_swapped_ints.py" --check "$D/thirdparty/NavActiveIgnore.jar" ||
      { echo "REJECTED: NavActiveIgnore.jar not repaired"; exit 1; }
+  # The installer replaces the two older builds by their size.
+  case `wc -c < "$D/thirdparty/NavActiveIgnore.jar" | tr -d ' '` in
+    27179|26285) echo "REJECTED: NavActiveIgnore.jar has the size of an older build (scripts/enable_hook.sh)"; exit 1 ;;
+  esac
   cp "$ROOT"/thirdparty/mib2-toolbox/LICENSE "$D/thirdparty/NavActiveIgnore.LICENSE"
   # The Audi build, for AU57x (thirdparty/navactiveignore-audi/README.md).
   cp "$ROOT"/thirdparty/navactiveignore-audi/NavActiveIgnore.jar "$D/thirdparty/NavActiveIgnore_Audi.jar" && \

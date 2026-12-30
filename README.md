@@ -10,6 +10,9 @@ Harman MIB2 / MIB2.5 High head unit ("Discover Pro").
 `MHI2_`.** Not for MIB1, MIB2 Standard, MIB3 or `MHI2Q_`
 ([how to find it](docs/FAQ.md#find-train)).
 
+**News and test builds:** [Telegram channel](https://t.me/mib2h) · **Talk:** [Telegram chat](https://t.me/MIB2Htalk) ·
+**Faults:** [issues](https://github.com/mib2h/mib2h-cluster-map/issues), so they don't get lost
+
 | Phone | On the cluster |
 |---|---|
 | Android Auto | The Google Maps or Waze map, live. Working on many VW, SEAT, Skoda and Audi units |
@@ -124,8 +127,8 @@ language. Other questions: open an [issue](https://github.com/mib2h/mib2h-cluste
 The project began with one Golf, and that car has worked for a while. It now
 reaches VW, SEAT, Skoda and Audi units thanks to owners who sent logs and
 photos from their own cars. It is still maintained, but by one person with
-a day job, so replies come a few times a week rather than daily, and
-releases come when something is confirmed on a car.
+a day job, so replies come a few times a week rather than daily. Fix
+releases usually come every second Saturday, bigger ones less often.
 
 What would help most now is people who work on the code directly: port your
 own firmware in a fork (an AI assistant makes this far more approachable than
@@ -144,7 +147,7 @@ step-by-step for porting your own car.
 | [Settings page](docs/SettingsPage.md) | The page on the car's own screen (test): switching it on, which cars |
 | [CarPlay](docs/CarPlay.md) | The CarPlay map: design, status, testing |
 | [Development](docs/Development.md) | How it works, what was learned, adding a firmware, building |
-| [Native wireless](docs/research/wireless.md) | Why the unit itself won't do wireless Android Auto or CarPlay (2.4 GHz only), and the tests |
+| [Wireless](https://github.com/mib2h/mib2h-wireless) | Wireless Android Auto and CarPlay without a dongle: its own project, only test builds so far ([our first tests](docs/research/wireless.md)) |
 | [Contributing](CONTRIBUTING.md) | Forks, pull requests, using an AI assistant, and porting your own car |
 
 ## Reporting a problem

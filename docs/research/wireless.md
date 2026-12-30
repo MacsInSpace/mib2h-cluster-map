@@ -1,11 +1,24 @@
-# Native wireless Android Auto and CarPlay: not planned
+# Wireless Android Auto and CarPlay without a dongle
 
-Short version: the Harman MIB2 High's Wi-Fi only works on 2.4 GHz, so the
-project won't make the unit itself do wireless Android Auto or CarPlay. For
-wireless, use an adapter made for it (AAWireless, Motorola MA1, Carlinkit and
-similar). The cockpit map works with those, because the car sees them as a
-phone on a cable ([CarPlay](../CarPlay.md#wireless-adapters) for the CarPlay
-map's limits).
+**This has its own project now:
+[mib2h-wireless](https://github.com/mib2h/mib2h-wireless).** It uses the car's
+own Bluetooth and hotspot. So far there are only test builds, for people who
+have SSH access to their unit. Wireless Android Auto has run in three cars and
+wireless CarPlay in one, all VW (December 2026).
+
+If you'd rather not test, use an adapter made for it (AAWireless, Motorola MA1,
+Carlinkit and similar). The cockpit map works with those, because the car sees
+them as a phone on a cable ([CarPlay](../CarPlay.md#wireless-adapters) for the
+CarPlay map's limits).
+
+## What this page is
+
+Our first tests, from November 2026. They showed that the unit's Wi-Fi only
+works on 2.4 GHz, and we took that as the end of it. We were wrong: 2.4 GHz is
+enough for maps, music and calls; videos may stutter. A Passat ran it for two
+hours, about 4 GB over the car's own hotspot
+([issue 11](https://github.com/mib2h/mib2h-wireless/issues/11)). The
+measurements below still hold.
 
 The groundwork code (a Save logs probe and a bench test of `gal` over Wi-Fi)
 is kept in the tag `archive/wireless`.
@@ -28,17 +41,19 @@ hardware. Newer firmware (linux-firmware has W14.68.35.p66) can't add a radio
 it doesn't have. Swapping it would also put Bluetooth at risk, which runs on
 the same chip.
 
-## Why that ends it
+## What stood in the way, and how it was solved
 
 - **Android Auto:** the stock `gal` only speaks USB (`gal::CUsbdiTransport`).
-  Wireless would need our own network transport inside the hook, a Bluetooth
-  service inside `btstack` for the handshake, and a 2.4 GHz link. Google is
-  phasing 2.4 GHz out for wireless Android Auto, and 2.4 GHz Wi-Fi interferes
-  with Bluetooth on a shared chip (see the
+  mib2h-wireless adds the missing service to the car's Bluetooth and plugs a
+  virtual phone into the unit's USB system, so `gal` starts as if a cable were
+  there ([how it works](https://github.com/mib2h/mib2h-wireless#how-it-works)).
+  Two concerns stay: Google is phasing 2.4 GHz out for wireless Android Auto,
+  and 2.4 GHz Wi-Fi interferes with Bluetooth on a shared chip (see the
   [aa-proxy-rs](https://github.com/aa-proxy/aa-proxy-rs) notes).
 - **CarPlay:** VW's iPhone driver has the Wi-Fi handoff code
   (`RequestAccessoryWiFiConfigurationInformation`) but turns it off ("Wifi
-  Feature not supported"). Turning it back on would also run on 2.4 GHz only.
+  Feature not supported"). mib2h-wireless brings its own CarPlay receiver, from
+  [chrzanowy's project](https://github.com/chrzanowy/mhi2-wireless-carplay).
 - **A USB Wi-Fi stick in the car:** the unit has no USB Wi-Fi drivers (only
   wired USB Ethernet: ASIX, SMSC, ECM/NCM) and no `hostapd`.
 

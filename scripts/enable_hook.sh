@@ -1820,13 +1820,22 @@ else
                 # left a black centre screen (#383). The card has it repaired.
                 # lsd_jar.sh keeps the old file beside it; the uninstall puts
                 # an owner's own back.
-                if [ "$NAV_HAVE" = 27179 ] && [ -n "$NAV_WANT" ] && [ "$NAV_WANT" != 27179 ] &&
+                # v1.2.25's (26285 bytes) had one class too many repaired: the
+                # cockpit's volume bar came late or not at all outside the map
+                # view (#393). The copy beside that one is the owner's own.
+                NAV_OLD=/mnt/app/eso/hmi/lsd/jars/NavActiveIgnore.jar.before_update
+                if { [ "$NAV_HAVE" = 27179 ] || [ "$NAV_HAVE" = 26285 ]; } &&
+                   [ -n "$NAV_WANT" ] && [ "$NAV_WANT" != "$NAV_HAVE" ] &&
                    [ "$KEEP_NAVIGNORE" -eq 0 ]; then
+                    NAV_OWN=0
+                    if [ "$NAV_HAVE" = 26285 ] && [ -f "$NAV_OLD" ] && mount -uw /mnt/app 2>/dev/null; then
+                        if mv "$NAV_OLD" "$NAV_OLD.own"; then NAV_OWN=1; fi
+                    fi
                     if sh "$CARD_ROOT/lsd_jar.sh" add NavActiveIgnore.jar "$NAVIGNORE_SRC"; then
-                        echo "Java check: NavActiveIgnore.jar replaced by the repaired build (exit button, #383)."
+                        echo "Java check: NavActiveIgnore.jar replaced by the repaired build (exit button #383, volume bar #393)."
                         # Ours from an earlier version: not an owner's copy to
-                        # put back at the uninstall.
-                        if [ -f "$NAVIGNORE_MARKER" ] || [ -f "$NAVIGNORE_JAR_MARKER" ]; then
+                        # put back at the uninstall. v1.2.25's is always ours.
+                        if [ "$NAV_HAVE" = 26285 ] || [ -f "$NAVIGNORE_MARKER" ] || [ -f "$NAVIGNORE_JAR_MARKER" ]; then
                             if mount -uw /mnt/app 2>/dev/null; then
                                 rm -f /mnt/app/eso/hmi/lsd/jars/NavActiveIgnore.jar.before_update
                                 mount -ur /mnt/app 2>/dev/null || true
@@ -1834,6 +1843,10 @@ else
                         fi
                     else
                         echo "WARNING: could not replace NavActiveIgnore.jar; the old one stays." >&2
+                    fi
+                    if [ "$NAV_OWN" -eq 1 ] && mount -uw /mnt/app 2>/dev/null; then
+                        mv "$NAV_OLD.own" "$NAV_OLD"
+                        mount -ur /mnt/app 2>/dev/null || true
                     fi
                 fi ;;
             *_AU*)

@@ -6,7 +6,7 @@ name: Unit script checks
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, next]
 permissions:
   contents: read
 jobs:

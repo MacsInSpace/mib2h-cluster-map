@@ -9,8 +9,8 @@ through owners sending logs and photos from their own cars. Thank you, every
 one of you.
 
 It is still maintained, but more slowly: one person, with a day job, a few
-times a week rather than every day. Releases come when something new has been
-confirmed on a car, not daily. What would help most now is **contributors who
+times a week rather than every day. Fix releases usually come every second
+Saturday, bigger ones less often. What would help most now is **contributors who
 change the code directly**: people who port their own firmware, fix what they
 find, and send pull requests. If that could be you, the rest of this page is
 for you.
@@ -39,7 +39,13 @@ there for exactly that.
 ## Forks and pull requests
 
 Work in your own fork. When something works on your car, open a pull request
-against `main`:
+**against `next`**, whatever it is: a fix, a new car or a feature. GitHub
+suggests `main`, so please change that. Already working on something for `main`?
+That's fine, send it there.
+
+Everything is tested on `next` first. Fixes and new cars move on to `main` for the
+next fix release, usually every second Saturday. Features follow once they have
+worked in three cars.
 
 - **One topic per pull request** (a firmware profile, a fix, a doc change).
 - **Say what car it ran on:** make, firmware train, what you tested (map up,

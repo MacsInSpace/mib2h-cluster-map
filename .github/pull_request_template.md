@@ -1,5 +1,7 @@
 <!-- Thanks for the pull request. The rules it is checked against are in
-CONTRIBUTING.md, "Rules for every pull request". -->
+CONTRIBUTING.md, "Rules for every pull request".
+Please open it against next, not main: fixes, new cars and features alike.
+Already started on it for main? That's fine, leave it there. -->
 
 **What it does, and for which cars:**
 

@@ -45,6 +45,7 @@ Choose **Cluster map**, a group, then a setting. Picking a value saves it.
 | First row, no group: Show/hide cluster map | Show or Hide, at once (Android Auto and CarPlay). A restart of the unit shows it again |
 | Android Auto | Map on/off, day/night, start-up splash, restart the map now, picture size, decoder and its check, keep the phone's map, less lag, keep the map during a route, keep the turn arrows |
 | CarPlay | Map on/off, what it shows (map, turn card), where the turn card goes, keep the map during a route, speed limit, compass, arrival time |
+| Main screen | How big Android Auto draws on the car's own big screen (DPI), not in the cockpit. Lower: smaller text and more on the screen |
 | Android Auto: size and position | Map size (DPI), and moving the car and the cards down, up, right or left |
 | CarPlay: size and position | Map size, and the same four moves |
 | Speed over the map | On/off, look, red over the limit, size, place, status. Only on the Audis this add-on fits |
@@ -105,12 +106,12 @@ A car that isn't listed is refused, with nothing written.
 
 | | Trains |
 |---|---|
-| Car-tested | VW Golf `MHI2_ER_VWG13_P4521`; Audi A3 `MHI2_ER_AU37x_P5089`; Audi A4 B9 `MHI2_ER_AUG22_K3346` |
+| Car-tested | VW `MHI2_ER_VWG13_P4521`, `K4525`; Audi A3 `MHI2_ER_AU37x_P5089`; Audi A4 B9 `MHI2_ER_AUG22_K3346` |
 | VW, not car-tested | `MHI2_ER_VWG11_K3342`, `K3332`, `P3301`; US `MHI2_US_VWG13_P3659`; China `MHI2_CN_VW48x_P0627`, `P0841`, `P1102` |
 | Skoda, not car-tested | `MHI2_ER_SKG13_P4526`, `P4518`; `MHI2_ER_SKG11_K3333`, `K3343` |
 | SEAT, not car-tested | `MHI2_ER_SEG11_K4522`, `P4193`, `P4517`, `P4709`, `P3302` |
 | Audi A3, Q2, not car-tested | `MHI2_ER_AU37x_P4203`; US `MHI2_US_AU37x_K5512`, `P5107`, `P4219`; `MHI2_ER_AU276_P5088`; US `MHI2_US_AU276_P5083` |
-| Audi A4 B9 family, Q7, not car-tested | `MHI2_ER_AUG22_P3241`, `K2156`, `K2161`; US `MHI2_US_AUG22_K3345`, `K3347`, `K2153`, `K2162`; China `MHI2_CN_AUG22_K0730` |
+| Audi A4 B9 family, Q7, not car-tested | `MHI2_ER_AUG22_K3344` (the same firmware as `K3346`), `P3241`, `K2156`, `K2161`; US `MHI2_US_AUG22_K3345`, `K3347`, `K2153`, `K2162`; China `MHI2_CN_AUG22_K0730` |
 | Other Audi (`AU43x`, `AU62x`), not car-tested | `MHI2_ER_AU43x_P5098`, `K1074`; `MHI2_ER_AU62x_P5099`, `K3331`; US `MHI2_US_AU43x_P5124`, `P5180`, `K1075`, `K1083`; US `MHI2_US_AU62x_P5125`, `P5181`, `K2569`, `K2588` |
 
 **Not yet:** the Audi A6/A7 C7.5 (`AU57x`, such as `K3663`), whose menus are
