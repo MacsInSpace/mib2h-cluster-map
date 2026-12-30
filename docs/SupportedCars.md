@@ -78,8 +78,11 @@ switching on: see [Features](Features.md).
 | `MHI2_TW_AUG22_P0701` | A4 B9 (Taiwan) | **Works** | Not known | Needs a setting |  | A route still shows the compass ([#104](https://github.com/mib2h/mib2h-cluster-map/issues/104)) |
 | `MHI2_JP_AUG22_P0623` | A4 B9 (Japan) | Not known | Trial | Needs a setting |  | [#277](https://github.com/mib2h/mib2h-cluster-map/issues/277) |
 | `MHI2_CN_AUG22_K0730` | Q7 4M (China) | Should work | Trial | Needs a setting |  | [#274](https://github.com/mib2h/mib2h-cluster-map/issues/274), [#290](https://github.com/mib2h/mib2h-cluster-map/issues/290) |
+| `MHI2_ER_AU37x_P3620` | A3, S3, RS3 8V | Not known | Not known | Not known | Not known | |
+| `MHI2_ER_AU37x_P4159` | A3, S3, RS3 8V | Not known | Not known | Not known | Not known | |
+| `MHI2_ER_AU37x_P4203` | A3, S3, RS3 8V | Not known | Not known | Not known | Not known | |
 | `MHI2_ER_AU37x_P5089` | A3, S3, RS3 8V | **Works** | Should work | Yes | cover art | [#51](https://github.com/mib2h/mib2h-cluster-map/issues/51), [#192](https://github.com/mib2h/mib2h-cluster-map/issues/192) |
-| `MHI2_ER_AU37x_P5153` | A3, S3 8V | **Works** | Not known | Yes |  | [#63](https://github.com/mib2h/mib2h-cluster-map/issues/63), [#155](https://github.com/mib2h/mib2h-cluster-map/issues/155) |
+| `MHI2_ER_AU37x_P5153` | A3, S3, RS3 8V | **Works** | Not known | Yes |  | [#63](https://github.com/mib2h/mib2h-cluster-map/issues/63), [#155](https://github.com/mib2h/mib2h-cluster-map/issues/155) |
 | `MHI2_ER_AU37x_P4203` | A3, S3 8V | **Works** | Not known | Needs a setting |  | [#81](https://github.com/mib2h/mib2h-cluster-map/issues/81) |
 | `MHI2_US_AU37x_P5107` | A3 (US) | Should work | Should work | Needs a setting |  |  |
 | `MHI2_US_AU37x_K5512` | A3 (US) | Should work | Should work | Needs a setting |  |  |
