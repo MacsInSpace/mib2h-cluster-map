@@ -784,16 +784,22 @@ static void route_read(uint64_t nowUs) {
     g_routeHave = true;
 }
 
-/* The card's colour at (x, y) in window pixels; false if it does not look
- * like Google's teal card (day or night). */
+/* The card's colour at (x, y) in window pixels; false if it is not Google's
+ * card, whose teal is the same by day and by night (ROUTE_TEALS, from drives
+ * and pictures). Another app's card may be blue, and the water on Google's
+ * night map is #004A67: no tile there. */
+#define ROUTE_TEAL_NEAR 30
+static const unsigned char ROUTE_TEALS[][3] = { { 0x00, 0x6D, 0x72 }, { 0x31, 0x81, 0x72 } };
 static bool route_sample(int winW, int winH, int x, int y, unsigned* rgb) {
     if (x < 0 || y < 0 || x >= winW || y >= winH) return false;
     unsigned char p[4] = { 0, 0, 0, 0 };
     glReadPixels(x, winH - 1 - y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, p);
     *rgb = ((unsigned)p[0] << 16) | ((unsigned)p[1] << 8) | p[2];
-    int r = p[0], g = p[1], b = p[2];
-    /* teal: green and blue well over red, not too dark */
-    return g - r >= 40 && b - r >= 25 && g + b >= 120;
+    for (size_t i = 0; i < sizeof(ROUTE_TEALS) / sizeof(ROUTE_TEALS[0]); ++i) {
+        int dr = p[0] - ROUTE_TEALS[i][0], dg = p[1] - ROUTE_TEALS[i][1], db = p[2] - ROUTE_TEALS[i][2];
+        if (dr * dr + dg * dg + db * db <= ROUTE_TEAL_NEAR * ROUTE_TEAL_NEAR) return true;
+    }
+    return false;
 }
 
 /* The map's brightness (0-255) just under Google's card: the middle of five

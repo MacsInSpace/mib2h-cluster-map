@@ -48,13 +48,14 @@ static void glUseProgram(GLuint) {}
  * dial's grey from there on. */
 static int g_winH = 298;
 static int g_cardX0, g_cardY0, g_cardX1, g_cardY1;
+static unsigned char g_card[3] = { 0x00, 0x6D, 0x72 };   /* Google's teal */
 static int g_mapLuma = 30, g_dialLuma = 20, g_dialX = 100000;
 static void glReadPixels(int x, int glY, int, int, int, int, void* out) {
     unsigned char* p = (unsigned char*)out;
     int y = g_winH - 1 - glY;
     p[3] = 255;
     if (x >= g_cardX0 && x < g_cardX1 && y >= g_cardY0 && y < g_cardY1) {
-        p[0] = 0x0E; p[1] = 0x6F; p[2] = 0x5E;   /* Google's night teal */
+        p[0] = g_card[0]; p[1] = g_card[1]; p[2] = g_card[2];
         return;
     }
     p[0] = p[1] = p[2] = (unsigned char)(x < g_dialX ? g_mapLuma : g_dialLuma);
@@ -131,6 +132,20 @@ int main() {
     check("C7.5: drawn beside the card", frame(800, 298), 1);
     check("C7.5: at the card's right end", (long)g_quadX, 585 - ROUTE_SHADOW);
     check("C7.5: at the card's top", (long)g_quadY, 10 - ROUTE_SHADOW);
+
+    /* Only beside Google's own card. */
+    static const struct { const char* what; unsigned char c[3]; int tile; } kCards[] = {
+        { "Google's card as the video has it (#046C72)", { 0x04, 0x6C, 0x72 }, 1 },
+        { "Google's card, the lighter teal (#338172)", { 0x33, 0x81, 0x72 }, 1 },
+        { "a bright blue card: no tile", { 0x33, 0xCC, 0xFF }, 0 },
+        { "a blue card: no tile", { 0x1A, 0x73, 0xE8 }, 0 },
+        { "the water on Google's night map: no tile", { 0x00, 0x4A, 0x67 }, 0 },
+        { "Google's card is back: the tile too", { 0x00, 0x6D, 0x72 }, 1 },
+    };
+    for (size_t i = 0; i < sizeof(kCards) / sizeof(kCards[0]); ++i) {
+        memcpy(g_card, kCards[i].c, 3);
+        check(kCards[i].what, frame(800, 298), kCards[i].tile);
+    }
 
     /* A time zone widens it to the right, up to 132 px, for this route. */
     check("C7.5: the usual width", (long)g_quadW, 104);
