@@ -46,6 +46,8 @@ That's fine, send it there.
 Everything is tested on `next` first. Fixes and new cars move on to `main` for the
 next fix release, usually every second Saturday. Features follow once they have
 worked in three cars.
+Larger changes get a second check before they go in: mortefer checks Craig's,
+and Craig checks mortefer's.
 
 - **One topic per pull request** (a firmware profile, a fix, a doc change).
 - **Say what car it ran on:** make, firmware train, what you tested (map up,
