@@ -983,7 +983,11 @@ static void route_draw(int winW, int winH, uint64_t nowUs) {
                 g_routeTeal = rgb;
         }
     }
-    if (!sample && !g_routeTealOk) {
+    /* The card has to be there only for the built-in place, which joins it. Where
+     * the owner put the tile (the knob, the settings) it stands by itself, and while
+     * it is being moved it must be seen, whatever is under the sample point. */
+    bool own = gL >= 0 || gR >= 0 || gT >= 0 || gB >= 0;
+    if (!sample && !g_routeTealOk && !own && !g_routeSample) {
         if (s_why != 3) LOG("route tile: hidden, Google's card is not where the tile joins it");
         s_why = 3;
         return;

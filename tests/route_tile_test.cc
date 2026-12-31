@@ -147,6 +147,27 @@ int main() {
         check(kCards[i].what, frame(800, 298), kCards[i].tile);
     }
 
+    /* Moved by the owner during a route: seen while it moves and where it was put, also beside another app's card. */
+    static const unsigned char kBlue[3] = { 0x33, 0xCC, 0xFF }, kTeal[3] = { 0x00, 0x6D, 0x72 };
+    memcpy(g_card, kBlue, 3);
+    check("another app's card, built-in place: no tile", frame(800, 298), 0);
+    fclose(fopen(ROUTE_MOVE, "w"));
+    check("being moved: seen", frame(800, 298), 1);
+    FILE* put = fopen(ROUTE_PLACE, "w");
+    fprintf(put, "300 -1 200 -1 0\n");
+    fclose(put);
+    check("moved away from the card: seen", frame(800, 298), 1);
+    check("moved: where the knob put it", (long)g_quadX, 300 - ROUTE_SHADOW);
+    unlink(ROUTE_MOVE);
+    check("put down: it stays", frame(800, 298), 1);
+    unlink(ROUTE_PLACE);
+    g_routeRight = 20;
+    check("placed by the settings: it stays", frame(800, 298), 1);
+    g_routeRight = -1;
+    check("the built-in place again: no tile without the card", frame(800, 298), 0);
+    memcpy(g_card, kTeal, 3);
+    check("and with it: the tile", frame(800, 298), 1);
+
     /* A time zone widens it to the right, up to 132 px, for this route. */
     check("C7.5: the usual width", (long)g_quadW, 104);
     route_file("21 km", "18:55 GMT+1");

@@ -253,7 +253,8 @@ next phone connection.
 
 Green menu: `ClusterMapRoute`: 1 on, 2 off, 3-10 place it as the speed badge
 (corners, the knob, the size, back to the built-in place; sample text shows
-while the knob places it with no route), 11 the status. Every save adds a
+while the knob places it with no route), 11 the status. At the built-in place it
+shows only beside Google's card; where you put it yourself it always shows during a route. Every save adds a
 line to `ClusterMap/run_logs/route_tile_places.txt`. The knob's placing and
 the car's clock (for an arrival in another time zone) come through
 `ClusterMapSpeed.jar`, which the install adds with the tile on as with the
