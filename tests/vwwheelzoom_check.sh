@@ -14,7 +14,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 [ $# -eq 1 ] && [ -r "$1" ] || { echo "usage: $0 <stock lsd.jar>"; exit 2; }
-JAR="$ROOT/build/ClusterMapVWWheelZoom.jar"
+JAR=${WHEELZOOM_CHECK_JAR:-"$ROOT/build/ClusterMapVWWheelZoom.jar"}
 [ -r "$JAR" ] || "$ROOT/java/vwwheelzoom/build.sh"
 java -Xverify:all --add-exports java.base/jdk.internal.org.objectweb.asm=ALL-UNNAMED \
     "$ROOT/tools/WheelZoomCheck.java" "$JAR" "$1" \

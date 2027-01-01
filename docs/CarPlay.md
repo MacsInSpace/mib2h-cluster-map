@@ -300,6 +300,29 @@ and pass `tests/vwwheelzoom_check.sh`: VW Golf `P4521` (MU1367, lsd.jxe
 (55915411). No car has run it there yet, so it goes on only with
 `CLUSTERMAP_CARPLAY_WHEEL_ZOOM=1` (or `reverse`), never with `auto`.
 
+SEAT `P4709` (MU1447, lsd.jxe 55712574 bytes) has its own jar,
+`ClusterMapSeatWheelZoom.jar` (`java/seatwheelzoom`). The
+[omonob SEAT package](https://github.com/omonob/VW-MHI2-Wireless-Carplay-Maps/tree/main/MU1447_SEAT/790_AID10.5)
+(GPL-3.0) ships the same roller code as its MU1440 Skoda build, and the roller
+event is the same (1073744564; turn = one step either way, held = continuous,
+press = autozoom). One thing differs: the stock cockpit-map class asks feature
+flag 72 on the SEAT, 71 on the Skoda P4526. The SEAT jar is `vwwheelzoom`'s
+source built with 72, so Skoda and VW are not affected; no code was taken over
+from the omonob package. Car-tested on a SEAT `P4709` (2026-12-29): the roller
+zooms the CarPlay map (Apple Maps and Google Maps; Waze ignores CarPlay's
+zoom command, as on the Skoda) and the car's own map. It still goes on only with
+`CLUSTERMAP_CARPLAY_WHEEL_ZOOM=1` (or `reverse`), never with `auto`, until a
+second car confirms it. The
+press toggles the autozoom of the car's own map only; the CarPlay map has no
+autozoom command. To take it out, remove `SEAT_WHEELZOOM_TRY_SIZES` in
+`scripts/enable_hook.sh` or leave `CLUSTERMAP_CARPLAY_WHEEL_ZOOM` unset or `0`.
+
+The SEAT `P4708` (MU1409, lsd.jxe 55712590 bytes) is installed the same way.
+Its `lsd.jxe` was converted and compared with the `P4709` one: the stock
+`MapViewerKombiStateVisible` is byte-identical (flag 72), and
+`tests/seatwheelzoom_check.sh` passes against it. 38 other navigation and
+configuration classes differ between the two builds. Not car-tested on `P4708`.
+
 ### Cockpit map view (Audi A6/A7 C7.5)
 
 The player replaces the picture of the cockpit's **map view** (context 73).
