@@ -917,8 +917,9 @@ writes to the HUD directly, `_SIDESTREETS=0` leaves out the side streets.
 
 </details>
 
-The settings below come with the wheel zoom above, for `K3663`. Each has its
-own green menu screen that switches it without a reboot; a change in the file
+The settings below come with the wheel zoom above, for `K3663`: they need the
+CarPlay map installed, also if you only use Android Auto. Each has its own
+green menu screen that switches it without a reboot; a change in the file
 needs an install.
 
 <a id="wheel-keys"></a>
