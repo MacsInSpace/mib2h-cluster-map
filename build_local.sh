@@ -381,6 +381,9 @@ package() {
   c++ -std=c++11 -O1 "$ROOT/tests/speed_badge_test.cc" -o "$ROOT/build/speed_badge_test" &&
      ( T=$(mktemp -d) && cd "$T" && "$ROOT/build/speed_badge_test" >/dev/null; r=$?; rm -rf "$T"; exit $r ) ||
      { echo "REJECTED: tests/speed_badge_test.cc failed"; exit 1; }
+  # The roller's zoom of the CarPlay picture (player/zoom.h).
+  c++ -std=c++11 -O1 "$ROOT/tests/picture_zoom_test.cc" -o "$ROOT/build/picture_zoom_test" &&
+     "$ROOT/build/picture_zoom_test" >/dev/null || { echo "REJECTED: tests/picture_zoom_test.cc failed"; exit 1; }
   # The cockpit picture's brightness for the touchpad cursor (player/picture.h).
   c++ -std=c++11 -O1 "$ROOT/tests/cursor_picture_test.cc" -o "$ROOT/build/cursor_picture_test" &&
      "$ROOT/build/cursor_picture_test" >/dev/null || { echo "REJECTED: tests/cursor_picture_test.cc failed"; exit 1; }

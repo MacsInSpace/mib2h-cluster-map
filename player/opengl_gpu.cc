@@ -1643,6 +1643,19 @@ static void check_program(GLuint prog, const char* name) {
 #include "splash.h"
 #include "badge.h"
 #include "picture.h"
+#include "zoom.h"
+
+/* Roller steps and the car's speed; true when the picture has to be drawn
+ * again. The speed is the badge's (CLUSTERMAP_SPEED_BADGE=1). */
+static bool zoom_step() {
+    bool moved = zoom_poll();
+    if (!zoom_by_speed()) return moved;
+    uint64_t now = now_us();
+    badge_read(now);
+    if (!g_badgeHave || g_badgeSpeed < 0) return moved;
+    int kmh = g_badgeUnit == 2 ? g_badgeSpeed * 1609 / 1000 : g_badgeSpeed;
+    return zoom_speed(kmh, now) || moved;
+}
 
 void InitGL() {
     GLuint vs = glCreateShader(GL_VERTEX_SHADER);
@@ -2620,6 +2633,8 @@ static void load_player_config() {
             } else if (strcmp(key, "CLUSTERMAP_SPLASH") == 0) {
                 /* 0: no start-up splash (player/splash.h). */
                 g_splashOn = atoi(val) != 0;
+            } else if (zoom_conf_key(key, val)) {
+                /* CLUSTERMAP_CARPLAY_PICTURE_ZOOM*: player/zoom.h. */
             } else if (badge_conf_key(key, val)) {
                 /* CLUSTERMAP_SPEED_BADGE*: player/badge.h, read again live there. */
             } else if (strcmp(key, "CLUSTERMAP_HD_RECOVERY") == 0) {
@@ -3158,6 +3173,7 @@ int main(int argc, char* argv[]) {
     InitGL();
     splash_init();
     ack_connect();
+    if (g_bufferedReader) unlink(ZOOM_MARKER); /* left by a killed CarPlay player: player/zoom.h */
 
     // Pre-fill slot 0 with a blank black frame (Y=16, U=128, V=128)
     RGBABuffer* initBuf = g_framePool.getWriteBuffer(windowWidth, windowHeight);
@@ -3195,18 +3211,26 @@ int main(int argc, char* argv[]) {
 
     while (g_running) {
         pthread_mutex_lock(&g_frameMutex);
-        while (!g_newFrameReady && g_running) {
+        bool zoomed = zoom_step();
+        while (!g_newFrameReady && !zoomed && g_running) {
             /*
              * The decoder signals every frame, and shutdown broadcasts, so
              * this sleeps until there is something to draw. The timeout only
              * bounds a wakeup lost to the signal handler; nothing is drawn
              * without a frame (the cluster is not showing this window before
-             * the first keyframe anyway).
+             * the first keyframe anyway). With the picture zoom on it also
+             * looks for roller steps and the speed, and draws the last picture again.
              */
             struct timespec ts;
             clock_gettime(CLOCK_REALTIME, &ts);
-            ts.tv_sec += 1;
+            if (g_zoomSock >= 0) {
+                ts.tv_nsec += 100000000L;
+                if (ts.tv_nsec >= 1000000000L) { ts.tv_nsec -= 1000000000L; ts.tv_sec += 1; }
+            } else {
+                ts.tv_sec += 1;
+            }
             pthread_cond_timedwait(&g_frameCond, &g_frameMutex, &ts);
+            zoomed = zoom_step();
         }
         if (!g_running) {
             pthread_mutex_unlock(&g_frameMutex);
@@ -3226,7 +3250,7 @@ int main(int argc, char* argv[]) {
 
             // Idle render bypass: when stationary, only render on heartbeat keepalive (~333ms at 3Hz)
             if (isIdle && heartbeatIntervalUs > 0 && s_lastRenderUs > 0 && timeSinceRenderUs < heartbeatIntervalUs &&
-                !splash_active()) {
+                !splash_active() && !zoomed) {
                 pthread_mutex_unlock(&g_frameMutex);
                 continue; // Skip texture upload & swap; previous surface stays presented cleanly
             }
@@ -3278,6 +3302,7 @@ int main(int argc, char* argv[]) {
                 if (firstFrame)
                     LOG("render: first frame drawn t=%llu.%03llu", T_ARGS(now_us()));
                 firstFrame = false;
+                if (g_bufferedReader) zoom_start(); /* CarPlay only */
             } else {
                 glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w/2, h/2, GL_LUMINANCE, GL_UNSIGNED_BYTE, pV);
             }
@@ -3307,11 +3332,22 @@ int main(int argc, char* argv[]) {
                 }
 
                 glVertexAttribPointer(g_posAttr, 3, GL_FLOAT, GL_FALSE, 0, fittedVertices);
-                glVertexAttribPointer(g_texAttr, 2, GL_FLOAT, GL_FALSE, 0, croppedTexCoords);
+                GLfloat shownTexCoords[8];
+                zoom_coords(croppedTexCoords, shownTexCoords);
+                glVertexAttribPointer(g_texAttr, 2, GL_FLOAT, GL_FALSE, 0, shownTexCoords);
                 glEnableVertexAttribArray(g_posAttr);
                 glEnableVertexAttribArray(g_texAttr);
 
                 glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+
+                for (int i = 0; i < zoom_keeps(); ++i) {
+                    GLfloat keptVertices[ZOOM_KEEP_POINTS * 3], keptTexCoords[ZOOM_KEEP_POINTS * 2];
+                    zoom_keep_coords(i, fittedVertices, croppedTexCoords, windowWidth, windowHeight,
+                                     keptVertices, keptTexCoords);
+                    glVertexAttribPointer(g_posAttr, 3, GL_FLOAT, GL_FALSE, 0, keptVertices);
+                    glVertexAttribPointer(g_texAttr, 2, GL_FLOAT, GL_FALSE, 0, keptTexCoords);
+                    glDrawArrays(GL_TRIANGLE_FAN, 0, ZOOM_KEEP_POINTS);
+                }
 
                 glDisableVertexAttribArray(g_posAttr);
                 glDisableVertexAttribArray(g_texAttr);
@@ -3446,6 +3482,7 @@ int main(int argc, char* argv[]) {
 
     // Put the stock Kombi map back (if this player switched it) before anything else.
     execute_final_commands();
+    zoom_stop();
 
     // Ensure decoder thread is unblocked from recv()
     g_running = false;

@@ -3024,6 +3024,10 @@ static void gen2_resync_poll(void)
  * larger scales) zoom out. Ported from aberbic's
  * Audi-MHI2-Virtual-Cockpit-Altscreen-CarPlay-AndroidAuto (GPL-3.0), with
  * this hook's g_streaming in place of its renderer marker.
+ *
+ * While the player has its picture zoom on (player/zoom.h keeps the marker
+ * file) the steps go on to it, on port 19823, and the iPhone is not asked:
+ * for map apps that ignore changeMapZoomLevel (Waze).
  */
 static void gen2_process_wheel_zoom(void)
 {
@@ -3054,6 +3058,12 @@ static void gen2_process_wheel_zoom(void)
                 memcpy(&wire,b+4,4);steps=(int32_t)ntohl(wire);
                 if(!streaming){
                     logf_u2("wheel zoom: %d steps ignored, no cluster stream",(int)steps);
+                }else if(access("/tmp/clustermap-picture-zoom",F_OK)==0){
+                    struct sockaddr_in p;
+                    memset(&p,0,sizeof(p));p.sin_family=AF_INET;
+                    p.sin_addr.s_addr=htonl(INADDR_LOOPBACK);p.sin_port=htons(19823);
+                    if(sendto(zoom_socket,b,8,0,(struct sockaddr *)&p,sizeof(p))!=8)
+                        logf_u2("wheel zoom: %d steps not passed to the player errno=%d",(int)steps,errno);
                 }else if(steps>=-32 && steps<=32){
                     pending+=steps;
                     if(pending>32)pending=32;

@@ -890,6 +890,57 @@ C7.5 (`K3663`) so far. If they sound wrong, set `0`. By emelin2004;
 </details>
 
 <details>
+<summary><code>CLUSTERMAP_CARPLAY_PICTURE_ZOOM</code>: the roller enlarges the picture, for Waze (shipped: off)</summary>
+
+Waze ignores the zoom command CarPlay sends it. With `1`, and the
+steering-wheel zoom above installed, the roller enlarges the picture on the
+cockpit instead, in 8 steps up to about twice the size. It is like zooming
+into a photo: no new detail, what is near the edges (the turn card too, but
+see `_KEEP`) moves out of view, and it never shows more than the iPhone's
+picture (to zoom out, see `_START`). While it is on,
+Apple Maps and Google Maps are zoomed this way too.
+`CLUSTERMAP_CARPLAY_FRAME_SCALE=130` keeps it sharper. Not with Audi's
+hardware decoder drawing straight to the cockpit: there the roller asks the
+iPhone as before. Car-tested on a Skoda `P4526` by iNviNho (#385), with
+`_START` and `_KEEP`; their rounded corners are not car-tested yet.
+
+`CLUSTERMAP_CARPLAY_PICTURE_ZOOM_CENTER` (shipped: `50,60`) is the point that
+stays put, in percent of the picture from its left and top edges. Set it on
+the car's arrow.
+
+`CLUSTERMAP_CARPLAY_PICTURE_ZOOM_START` (shipped: `0`, up to `8`) is the level
+it starts at, so that the roller can zoom out too. The iPhone has to send a
+wider picture for that, with `CLUSTERMAP_CARPLAY_FRAME_SCALE` (install again):
+`3` with `130`, or `5` with `160`, start about where the map is without both,
+and the roller goes out to all of the wider picture. A larger picture costs
+decoding time: on a Skoda `P4526` (1010×376) `160` ran up to 4 to 6 s behind
+and `130` a little. If the map lags, use the smaller pair, or neither.
+
+`CLUSTERMAP_CARPLAY_PICTURE_ZOOM_SPEED` (shipped: off), for example `50,110`,
+zooms out by itself as the car goes faster, in km/h: `_START`'s level up to
+the first speed, the whole picture from the second on, in between one level at
+a time. The roller still works and moves it from there. It reaches no further
+than the iPhone's picture: about 1.3 times more map with `130` and `3`, 1.6
+with `160` and `5`. It needs `_START` above 0 and
+`CLUSTERMAP_SPEED_BADGE=1`, because the speed is the speed badge's: only on
+the cars listed there, so not on VW, Skoda or SEAT. Without a speed the zoom
+stays as it is. Not car-tested yet.
+
+`CLUSTERMAP_CARPLAY_PICTURE_ZOOM_KEEP` (shipped: none) lists up to 4 areas that
+are not zoomed, for the turn and arrival cards: `left,top,width,height` in
+percent of the whole picture, with a `/` between two. Measure them zoomed all
+the way out, and make them no larger than the card: `32,80,37,7` is about the
+arrival bar on a Skoda `P4526` with `FRAME_SCALE=160`. The corners are
+rounded like the card's. The iPhone sends one flat picture with the cards in
+it, so with no card there that part of the map is shown not zoomed.
+To zoom all of it, turn the cards off instead: `CLUSTERMAP_CARPLAY_VIEW=map`
+and `CLUSTERMAP_CARPLAY_ETA=no`, if the map app follows them.
+
+`/tmp/stream-player-carplay.log` says `picture zoom: on`, then each level.
+
+</details>
+
+<details>
 <summary><code>CLUSTERMAP_CARPLAY_WHEEL_ZOOM_ID</code>: roller id (Chinese A6/A7, shipped: 82137)</summary>
 
 Chinese A6/A7 C7.5 (`K1006_2`) only. Change it only if
