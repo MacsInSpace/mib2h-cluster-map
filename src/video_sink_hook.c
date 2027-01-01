@@ -227,6 +227,18 @@ static void rgd_forget(const char *why)
                   nav_rgd_remove(NAV_RGD_PATH));
 }
 
+/*
+ * The trip (distance, time and arrival at the destination) from a 1.6+ phone's 0x8007,
+ * before the translation loses it. Only kept here: the same message's
+ * distance to the turn follows, and one write says both.
+ */
+static int g_rgd_trip_changed;
+
+static void rgd_trip(const unsigned char *m, unsigned n)
+{
+    if (rgd_enabled() && nav_rgd_feed(&g_rgd, m, n) > 0) g_rgd_trip_changed = 1;
+}
+
 static void rgd_message(const unsigned char *m, unsigned n)
 {
     static unsigned long changes, failures;
@@ -236,6 +248,8 @@ static void rgd_message(const unsigned char *m, unsigned n)
     if (!rgd_enabled()) return;
     changed = nav_rgd_feed(&g_rgd, m, n);
     if (changed < 0) return;
+    if (g_rgd_trip_changed) changed = 1;
+    g_rgd_trip_changed = 0;
     len = nav_rgd_format(&g_rgd, text, sizeof text);
     if (len >= sizeof text) return;
     if (nav_rgd_write(NAV_RGD_PATH, text, len) != 0) {
@@ -245,10 +259,11 @@ static void rgd_message(const unsigned char *m, unsigned n)
     g_rgd_wrote = 1;
     /* Every change for the first drives, then quiet: the log lives in RAM. */
     if (changed && ++changes <= 300ul)
-        gal_hook_logf("event=nav.rgd seq=%u active=%d route_state=%d maneuver_type=%d angle=%d/%d side=%d dist=%u/%d road_len=%u",
+        gal_hook_logf("event=nav.rgd seq=%u active=%d route_state=%d maneuver_type=%d angle=%d/%d side=%d dist=%u/%d dest=%u/%d rem=%u/%d arrive=%u/%d road_len=%u",
                       g_rgd.seq, g_rgd.active, g_rgd.route_state, g_rgd.maneuver_type,
                       g_rgd.turn_angle, g_rgd.angle_present, g_rgd.driving_side,
-                      g_rgd.dist_m, g_rgd.dist_present, (unsigned)strlen(g_rgd.road));
+                      g_rgd.dist_m, g_rgd.dist_present, g_rgd.dest_m, g_rgd.dest_present,
+                      g_rgd.rem_sec, g_rgd.rem_present, g_rgd.arrive_min, g_rgd.arrive_present, (unsigned)strlen(g_rgd.road));
 }
 
 void gal_nav_rgd_exit(void)
@@ -1145,7 +1160,10 @@ int _ZN11GalReceiver15registerServiceEP20ProtocolEndpointBase(void *receiver,
         gal_hook_logf("event=service.class service=%u vtable=0x%08x class=%s result=%d",
                       id, (unsigned)vt, name, result);
         /* A new session: the last one's route is over. */
-        if (strstr(name, "NavigationStatus") != NULL) rgd_forget("new_session");
+        if (strstr(name, "NavigationStatus") != NULL) {
+            rgd_forget("new_session");
+            nav_translate_reset();
+        }
     }
     if (primary) {
         g_primary_sink = endpoint;
@@ -2806,12 +2824,15 @@ void _ZN13MessageRouter12routeMessageEhRK10shared_ptrI8IoBufferE(
      * The status for the Audi HUD and cluster (GAL_NAV_RGD_STATE, see
      * rgd_message) as the phone sent it: the translation below turns 1.7's
      * REROUTING into ACTIVE, and the HUD file says "rerouting" (route_state 5).
+     * And 1.6+'s 0x8007, whose destination the 1.2 form has no room for.
      */
-    if (g_rgd_enabled != 0 && g_channel_last_id[channel] == 0x8003u &&
+    if (g_rgd_enabled != 0 &&
+        (g_channel_last_id[channel] == 0x8003u || g_channel_last_id[channel] == 0x8007u) &&
         strstr(g_service_class[channel], "NavigationStatus") != NULL) {
         unsigned nb = 0u;
         const unsigned char *m = (const unsigned char *)iobuffer_bytes(buffer, &nb);
-        if (m != NULL) rgd_message(m, nb);
+        if (m != NULL && g_channel_last_id[channel] == 0x8003u) rgd_message(m, nb);
+        else if (m != NULL) rgd_trip(m, nb);
     }
     /*
      * ...and translated into the old pair, so they are no longer lost
@@ -2840,6 +2861,9 @@ void _ZN13MessageRouter12routeMessageEhRK10shared_ptrI8IoBufferE(
                 if (translated < 10ul)
                     gal_hook_logf("event=nav.translate from=0x%04x action=dropped reason=nothing_usable",
                                   g_channel_last_id[channel]);
+                /* No turn distance in it, but perhaps the trip: nothing below will write that. */
+                if (g_rgd_enabled != 0 && m != NULL && g_channel_last_id[channel] == 0x8007u)
+                    rgd_message(m, nb);
                 fc_run_mailbox();
                 return;
             }
@@ -2944,12 +2968,14 @@ void _ZN13MessageRouter12routeMessageEhRK10shared_ptrI8IoBufferE(
     }
     /*
      * The turn and distance, after any translation above, for the Audi HUD
-     * and cluster (the status went before the translation). Before the
+     * and cluster (the status went before the translation; a 0x8007 is still
+     * one here only when it was not translated). Before the
      * hiding below, so the HUD still hears of the route when the Java side
      * does not.
      */
     if (g_rgd_enabled != 0 &&
-        (g_channel_last_id[channel] == 0x8004u || g_channel_last_id[channel] == 0x8005u) &&
+        (g_channel_last_id[channel] == 0x8004u || g_channel_last_id[channel] == 0x8005u ||
+         g_channel_last_id[channel] == 0x8007u) &&
         strstr(g_service_class[channel], "NavigationStatus") != NULL) {
         unsigned nb = 0u;
         const unsigned char *m = (const unsigned char *)iobuffer_bytes(buffer, &nb);

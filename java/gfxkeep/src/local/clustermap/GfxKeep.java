@@ -48,6 +48,9 @@ public final class GfxKeep implements Runnable {
     private static final long RESTORE_AFTER_MS = 4000L;
     private static final long REFORCE_EVERY_MS = 3000L;
     private static final long RGD_REFRESH_MS = 2500L;
+    private static final long RGD_TAB_REFRESH_MS = 10000L;
+    private static final int RGD_TORN_POLLS = 360;   /* 3 min of 500 ms polls */
+    private static final int RGD_CLEAR_TRIES = 120;
     private static final long RGD_STALE_MS = 180000L;
     private static final long RGD_ZERO_GRACE_MS = 800L;
     private static final long RGD_STOCK_VERIFY_MS = 3000L;
@@ -84,13 +87,27 @@ public final class GfxKeep implements Runnable {
     private boolean sawSupervisorDuringRgd;
     private boolean sawDsiCarplayDuringRgd;
     private long lastIncompleteStateLog;
-    private int lastRgdSeq = -1;
     private int lastMainElem = -1;
     private int lastDir = -1;
     private int lastDistM = -1;
     private int lastBar = -2;
     private int lastDestDistM = -1;
-    private long lastRemSec = -1L;
+    private long lastRemMin = -1L;
+    private int lastArriveMin = -1;
+    private boolean arrivalInTab;
+    private boolean arrivalTabFailed;
+    private boolean arrivalTabAgain;
+    private long lastArrivalTab;
+    private boolean ownRouteLogged;
+    /* Given to the car and not taken back yet. */
+    private int stockArrival = -1;
+    private boolean arrivalRefused;
+    private int hudPending; /* direct path, not written yet: 1 = texts, 2 = arrow and bar too */
+    private boolean directArrivalSet;
+    private boolean stopPending;
+    private boolean stopWasStock;
+    private int clearTries;
+    private int rgdTornPolls;
     private String lastTurnStreet = "";
     private String lastCurrentStreet = "";
     private String lastExitInfo = "";
@@ -307,6 +324,12 @@ public final class GfxKeep implements Runnable {
     private void stepRgd(long now, boolean disabled) throws Exception {
         File f = new File(RGD_STATE);
         refreshRgdConfig(now, false);
+        /* The car could not be cleared when the route ended: try again. */
+        if (!rgdActive && (stopPending || arrivalInTab || stockArrival >= 0 || directArrivalSet)
+                && clearTries < RGD_CLEAR_TRIES) {
+            clearTries++;
+            clearRgd(now);
+        }
         if (!cfgRgdEnabled) {
             if (rgdActive) {
                 stopRgd(now, "turned off (GAL_NAV_RGD_STATE)");
@@ -348,6 +371,7 @@ public final class GfxKeep implements Runnable {
 
         String text = readFileText(f, 3072);
         if (text == null || text.length() == 0) {
+            tornPoll(now);
             return;
         }
         /* Reject half-written, truncated, or torn reads: the file must end with
@@ -361,8 +385,10 @@ public final class GfxKeep implements Runnable {
                 log(now, sb("RGD state file incomplete or torn (seq=").append(seq).append(", end=").append(endSeq)
                         .append("), skipping poll").toString());
             }
+            tornPoll(now);
             return;
         }
+        rgdTornPolls = 0;
 
         /* 3. Kernel /proc/<pid> liveness check on the writer PID (mm-ipod for CarPlay, gal for AA):
          *    - Prevents BOTH lingering arrows when the writer process exits mid-route on USB unplug
@@ -461,6 +487,9 @@ public final class GfxKeep implements Runnable {
         boolean destDistPresent = parseIntProp(text, "dest_dist_present", 0) == 1;
         long remSec = parseLongProp(text, "rem_sec", 0L);
         boolean remPresent = parseIntProp(text, "rem_present", 0) == 1;
+        /* Minutes after midnight, -1 when the phone gave none. */
+        int arriveMin = parseIntProp(text, "arrive_present", 0) == 1 ? parseIntProp(text, "arrive_min", -1) : -1;
+        if (arriveMin < 0 || arriveMin >= 1440) arriveMin = -1;
         String currentRoad = parseStrProp(text, "current_road");
         String turnRoad = parseStrProp(text, "turn_road");
         String turnDesc = parseStrProp(text, "turn_desc");
@@ -515,22 +544,37 @@ public final class GfxKeep implements Runnable {
         }
 
         boolean pathSwitched = !starting && (wantStockPath != rgdUsingStockPath);
-        boolean changed = starting
-                || pathSwitched
-                || reassertNeeded
-                || seq != lastRgdSeq
+        boolean again = starting || pathSwitched || reassertNeeded;
+        int dist = distPresent ? distM : -1;
+        int destDist = destDistPresent ? destDistM : -1;
+        /* The cockpit shows the arrival time or the minutes left, not both. */
+        long remMin = arriveMin < 0 && remPresent ? remSec / 60L : -1L;
+
+        /* The car redraws whatever it is given, changed or not, and phones send a new
+         * time left every second: only what changed goes out, or the arrow blinks. */
+        boolean refresh = now - lastRgdPush >= RGD_REFRESH_MS;
+        boolean arrow = again || refresh
                 || mainElement != lastMainElem
                 || direction != lastDir
-                || !rgiStr.equals(lastRgiStr)
-                || (distPresent ? distM : -1) != lastDistM
+                || !rgiStr.equals(lastRgiStr);
+        boolean turn = arrow
+                || dist != lastDistM
                 || bar != lastBar
-                || (destDistPresent ? destDistM : -1) != lastDestDistM
-                || (remPresent ? remSec : -1L) != lastRemSec
                 || !turnStreet.equals(lastTurnStreet)
                 || !currentStreet.equals(lastCurrentStreet)
                 || !exitInfo.equals(lastExitInfo);
-
-        if (!changed && now - lastRgdPush < RGD_REFRESH_MS) {
+        boolean arrivalChanged = again || arriveMin != lastArriveMin;
+        /* One the car refused is given again with the next refresh. */
+        boolean arrivalDue = arrivalChanged
+                || (refresh && (arrivalRefused || stockArrival != arriveMin || (arriveMin < 0 && directArrivalSet)));
+        boolean destChanged = destDist != lastDestDistM;
+        boolean trip = refresh || arrivalChanged || destChanged || remMin != lastRemMin;
+        /* The tab once more after a change, as the car may draw its own over it, then now and
+         * then. What failed waits for the refresh. */
+        boolean tab = arriveMin < 0 ? arrivalInTab && (arrivalChanged || refresh)
+                : arrivalChanged || (refresh && (!arrivalInTab || arrivalTabAgain))
+                        || now - lastArrivalTab >= RGD_TAB_REFRESH_MS;
+        if (!turn && !trip && !tab) {
             return;
         }
 
@@ -541,12 +585,14 @@ public final class GfxKeep implements Runnable {
                 || !rgiStr.equals(lastRgiStr)
                 || !turnStreet.equals(lastTurnStreet)
                 || bar != lastBar
-                || (distPresent ? distM : -1) != lastDistM;
+                || dist != lastDistM;
 
         if (starting) {
             rgdSessionStartMs = now;
             stockFrame5Verified = false;
             stockFrame5MissLogged = false;
+            ownRouteLogged = false;
+            stopPending = false;
             log(now, sb("RGD session starting: path=").append(wantStockPath ? "stock" : "direct")
                     .append(" sideStreets=").append(cfgSideStreetsEnabled)
                     .append(cfgForceDirectPath ? " (forced by CLUSTERMAP_RGD_PATH=direct)" : "").toString());
@@ -554,18 +600,18 @@ public final class GfxKeep implements Runnable {
 
         rgdActive = true;
         rgdUsingStockPath = wantStockPath;
-        lastRgdSeq = seq;
         lastMainElem = mainElement;
         lastDir = direction;
         lastRgiStr = rgiStr;
-        lastDistM = distPresent ? distM : -1;
+        lastDistM = dist;
         lastBar = bar;
-        lastDestDistM = destDistPresent ? destDistM : -1;
-        lastRemSec = remPresent ? remSec : -1L;
+        lastDestDistM = destDist;
+        lastRemMin = remMin;
+        lastArriveMin = arriveMin;
         lastTurnStreet = turnStreet;
         lastCurrentStreet = currentStreet;
         lastExitInfo = exitInfo;
-        lastRgdPush = now;
+        if (arrow) lastRgdPush = now;
 
         if (iconOrTextChanged) {
             log(now, new StringBuffer(240)
@@ -576,14 +622,15 @@ public final class GfxKeep implements Runnable {
                     .append(" -> rgi=").append(rgiStr)
                     .append(" dist=").append(distPresent ? distM : -1)
                     .append("m bar=").append(bar)
-                    .append(" road=\"").append(turnStreet).append('"').toString());
+                    .append(" road_len=").append(turnStreet.length()).toString());
         }
 
         if (wantStockPath) {
             pushRgdStockPath(now, cs, starting || pathSwitched, reassertNeeded,
+                    arrow, turn, trip, arrivalDue,
                     mainElement, direction, rgiStream,
                     distM, distPresent, bar, destDistM, destDistPresent,
-                    remSec, remPresent, currentStreet, turnStreet, exitInfo);
+                    remSec, remPresent, arriveMin, currentStreet, turnStreet, exitInfo);
             int req5Now = readFrame5StatusRequest(cs);
             if (starting || pathSwitched) {
                 log(now, sb("RGD stock start status: req5=").append(req5Now).append(" activeFrame=")
@@ -594,18 +641,39 @@ public final class GfxKeep implements Runnable {
                 log(now, sb("RGD stock path verified: Frame 5 active (req5=").append(req5Now)
                         .append(", activeFrame=").append(readActiveNaviFrame(cs)).append(')').toString());
             }
-        } else {
-            pushRgdDirectPath(cs, starting || pathSwitched, iconOrTextChanged, mType, mainElement, direction,
+        } else if (turn || trip) {
+            if (stockArrival >= 0) {
+                try {
+                    updateArrivalTime(cs, -1);
+                    stockArrival = -1;
+                } catch (Throwable ignored) {
+                }
+            }
+            /* On the direct path the HUD text carries the distance to the destination too. */
+            pushRgdDirectPath(cs, starting || pathSwitched, iconOrTextChanged, destChanged, mType, mainElement, direction,
                     rgiStream, distM, distPresent, bar, destDistM, destDistPresent,
-                    remSec, remPresent, currentStreet, turnStreet, exitInfo);
+                    remSec, remPresent, arriveMin, currentStreet, turnStreet, exitInfo);
+        }
+        if (tab) {
+            lastArrivalTab = now;
+            arrivalTabAgain = arrivalChanged;
+            showArrivalTab(now, cs, arriveMin);
+        }
+    }
+
+    /* One torn read is a write in progress; minutes of them, a writer that died in one. */
+    private void tornPoll(long now) {
+        if (rgdActive && ++rgdTornPolls >= RGD_TORN_POLLS) {
+            stopRgd(now, "state file incomplete for 3 min");
         }
     }
 
     private void pushRgdStockPath(long now, Object cs, boolean starting, boolean reassertNeeded,
+                                  boolean arrow, boolean turn, boolean trip, boolean arrivalDue,
                                   int mainElement, int direction, short[] rgiStream,
                                   int distM, boolean distPresent, int bar,
                                   int destDistM, boolean destDistPresent,
-                                  long remSec, boolean remPresent,
+                                  long remSec, boolean remPresent, int arriveMin,
                                   String currentStreet, String turnStreet, String exitInfo) throws Exception {
         Class strClass = "".getClass();
         boolean cockpitMap = carplayOnCockpit();
@@ -634,6 +702,25 @@ public final class GfxKeep implements Runnable {
             }
         }
 
+        if (turn) {
+            pushStockTurn(cs, starting, arrow, rgiStream, distM, distPresent, bar, currentStreet, turnStreet, exitInfo);
+        }
+        if (trip) {
+            pushStockTrip(cs, starting, arrivalDue, destDistM, destDistPresent, remSec, remPresent, arriveMin);
+        }
+
+        /* 5. KOMO RouteInfoElement (DSIKOMOView); without a turn distance it shows the destination's. */
+        if (turn || !distPresent) {
+            String dText = formatClusterDistance(cs, "distanceToManeuver", distM, distPresent);
+            String destCell0 = formatClusterDistance(cs, "distanceToDestination", destDistM, destDistPresent);
+            pushKomoRouteInfo(cs, starting, mainElement, direction, dText, destCell0, remSec, remPresent, turnStreet, exitInfo);
+        }
+    }
+
+    private static void pushStockTurn(Object cs, boolean starting, boolean arrow, short[] rgiStream,
+                                      int distM, boolean distPresent, int bar,
+                                      String currentStreet, String turnStreet, String exitInfo) throws Exception {
+        Class strClass = "".getClass();
         /* 2. Street labels (must precede refreshDistanceToNextManeuver because stock
          *    setKombiStreetInformation clears lastTurnToStreet on showBargraph true -> false). */
         String turnStreetForHud = turnStreet;
@@ -648,8 +735,10 @@ public final class GfxKeep implements Runnable {
                 .invoke(cs, new Object[] {turnStreetForHud, new Boolean(true)});
 
         /* 3. Graphical arrow + intersection/roundabout side-street rays (HMI model 52 -> CombiRGIWidget). */
-        cs.getClass().getMethod("updateRGIString", new Class[] {rgiStream.getClass()})
-                .invoke(cs, new Object[] {rgiStream});
+        if (arrow) {
+            cs.getClass().getMethod("updateRGIString", new Class[] {rgiStream.getClass()})
+                    .invoke(cs, new Object[] {rgiStream});
+        }
 
         /* 4. Distance to next maneuver + bargraph via stock DSIResponseContainer + ClusterService
          *    (formats units/quarter-miles, updates models 48 & 49, street choice 53, and DSIKOMONavInfo;
@@ -675,8 +764,12 @@ public final class GfxKeep implements Runnable {
         } catch (Throwable t) {
             if (starting) note("rgd stock refreshDistanceToNextManeuver failed: ", t);
         }
+    }
 
-        /* 5. Destination distance & remaining travel time via ClusterService's own private helpers
+    private void pushStockTrip(Object cs, boolean starting, boolean arrivalDue,
+                               int destDistM, boolean destDistPresent,
+                               long remSec, boolean remPresent, int arriveMin) {
+        /* Destination distance & remaining travel time via ClusterService's own private helpers
          *    (leaves shared TripHandler untouched so main MMI navigation is unaffected). */
         try {
             Method mUpdDest = cs.getClass().getDeclaredMethod("updateDistanceToDestination",
@@ -684,13 +777,28 @@ public final class GfxKeep implements Runnable {
             mUpdDest.setAccessible(true);
             mUpdDest.invoke(cs, new Object[] {new Integer(destDistPresent && destDistM > 0 ? destDistM : 0)});
 
-            Method mUpdRtt = cs.getClass().getDeclaredMethod("updateRemainingTravelTime",
-                    new Class[] {Boolean.TYPE, Long.TYPE});
-            mUpdRtt.setAccessible(true);
-            mUpdRtt.invoke(cs, new Object[] {
-                new Boolean(remPresent && remSec >= 0L),
-                new Long(remPresent && remSec >= 0L ? remSec * 1000L : 0L)
-            });
+            /* One of the two, as stock refreshTravelParameters does: the arrival when the
+             * phone gives it (the cockpit's NAV tab shows it), else the time left. */
+            if (arrivalDue && (arriveMin >= 0 || stockArrival >= 0 || directArrivalSet)) {
+                arrivalRefused = true;
+                try {
+                    updateArrivalTime(cs, arriveMin);
+                    stockArrival = arriveMin;
+                    directArrivalSet = false;
+                    arrivalRefused = false;
+                } catch (Throwable t) {
+                    if (starting) note("rgd stock updateArrivalTime failed: ", t);
+                }
+            }
+            if (arriveMin < 0) {
+                Method mUpdRtt = cs.getClass().getDeclaredMethod("updateRemainingTravelTime",
+                        new Class[] {Boolean.TYPE, Long.TYPE});
+                mUpdRtt.setAccessible(true);
+                mUpdRtt.invoke(cs, new Object[] {
+                    new Boolean(remPresent && remSec >= 0L),
+                    new Long(remPresent && remSec >= 0L ? remSec * 1000L : 0L)
+                });
+            }
 
             Field fTpg = cs.getClass().getDeclaredField("travelParametersGroup");
             fTpg.setAccessible(true);
@@ -701,18 +809,124 @@ public final class GfxKeep implements Runnable {
         } catch (Throwable t) {
             if (starting) note("rgd stock travelParameters update failed: ", t);
         }
-
-        /* 6. KOMO RouteInfoElement (DSIKOMOView) */
-        String dText = formatClusterDistance(cs, "distanceToManeuver", distM, distPresent);
-        String destCell0 = formatClusterDistance(cs, "distanceToDestination", destDistM, destDistPresent);
-        pushKomoRouteInfo(cs, starting, mainElement, direction, dText, destCell0, remSec, remPresent, turnStreet, exitInfo);
     }
 
-    private void pushRgdDirectPath(Object cs, boolean starting, boolean flushHud,
+    /* The stock call takes a time in ms and only splits it into days, hours and
+     * minutes (DateMetric), so minutes after midnight need no clock. -1 takes it back. */
+    private static void updateArrivalTime(Object cs, int arriveMin) throws Exception {
+        Method m = cs.getClass().getDeclaredMethod("updateArrivalTime", new Class[] {Boolean.TYPE, Long.TYPE});
+        m.setAccessible(true);
+        m.invoke(cs, new Object[] {
+            new Boolean(arriveMin >= 0), new Long(arriveMin >= 0 ? arriveMin * 60000L : 0L)
+        });
+    }
+
+    /* The cockpit's NAV tab shows a flag and the arrival time, but the stock screen
+     * (kombiNavMost) does so only while the car's own navigation guides (model 40779 = 2).
+     * Menus and voice control read that model too, so it stays as it is and the text goes
+     * out the way CommandTypeScreenUpdateNavi.updateTimeOfArrival sends it: frame 4, cell 2.
+     * The car's element bank keeps the tab's own text, which goes back when the time is gone. */
+    private void showArrivalTab(long now, Object cs, int arriveMin) {
+        if (arriveMin < 0 && !arrivalInTab) return;
+        try {
+            String flag = combiSign(120);
+            String own = ownTabText();
+            if (own != null && flag.length() > 0 && own.startsWith(flag)) {
+                arrivalInTab = false; /* the car's own route has its arrival time there */
+                if (arriveMin >= 0 && !ownRouteLogged) {
+                    ownRouteLogged = true;
+                    log(now, "RGD: the car's own navigation is guiding too; its arrival time stays in the NAV tab");
+                }
+                return;
+            }
+            String text;
+            if (arriveMin >= 0) {
+                text = sb(flag).append(arrivalText(cs, arriveMin)).toString();
+            } else {
+                text = own != null && own.length() > 0 ? own : sb(combiSign(121)).append("NAV").toString();
+            }
+
+            Field fCombi = cs.getClass().getDeclaredField("combiService");
+            fCombi.setAccessible(true);
+            Object combi = fCombi.get(cs);
+            if (combi == null) return;
+            Field fCq = combi.getClass().getDeclaredField("commandQueue");
+            fCq.setAccessible(true);
+            Object dsiCtrl = call(fCq.get(combi), "getDSIController");
+            Field fFsh = combi.getClass().getDeclaredField("frameStatusHandler");
+            fFsh.setAccessible(true);
+            Object fsh = fFsh.get(combi);
+            if (dsiCtrl == null || fsh == null) return;
+            dsiCtrl.getClass().getMethod("updateText",
+                    new Class[] {Integer.TYPE, Short.TYPE, "".getClass(), Short.TYPE, Boolean.TYPE})
+                    .invoke(dsiCtrl, new Object[] {
+                        new Integer(4), new Short((short) 2), text, new Short((short) 0), new Boolean(false)
+                    });
+            boolean wasInTab = arrivalInTab;
+            if (arriveMin >= 0) arrivalInTab = true; /* to be taken back, even if the redraw fails */
+            fsh.getClass().getMethod("updateFrame", new Class[] {Integer.TYPE, Integer.TYPE, Integer.TYPE})
+                    .invoke(fsh, new Object[] {new Integer(0), new Integer(4), new Integer(2)});
+            arrivalInTab = arriveMin >= 0;
+            if (arrivalInTab != wasInTab) {
+                log(now, sb("RGD arrival time ").append(arrivalInTab ? "put in" : "taken out of")
+                        .append(" the NAV tab").toString());
+            }
+        } catch (Throwable t) {
+            if (!arrivalTabFailed) {
+                arrivalTabFailed = true;
+                note("rgd arrival time in the NAV tab failed: ", t);
+            }
+        }
+    }
+
+    /* What the car's own screen has for the tab: "NAV", or its own route's arrival time. */
+    private static String ownTabText() throws Exception {
+        Object bank = Class.forName("de.audi.atip.hmi.combi.ddp2.CombiElementBankDDP2")
+                .getMethod("getInstance", new Class[0]).invoke(null, new Object[0]);
+        Object element = bank.getClass().getMethod("getFlag", new Class[] {Integer.TYPE})
+                .invoke(bank, new Object[] {new Integer(11)});
+        return (String) element.getClass().getMethod("getText", new Class[0]).invoke(element, new Object[0]);
+    }
+
+    private static boolean ownRouteGuides() {
+        try {
+            String flag = combiSign(120);
+            String own = ownTabText();
+            return own != null && flag.length() > 0 && own.startsWith(flag);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /* As DateMetric writes it: 15:44, or on a 12-hour clock 3:44 and the car's a.m./p.m. sign. */
+    private static String arrivalText(Object cs, int arriveMin) throws Exception {
+        Field f = cs.getClass().getDeclaredField("etaDateMetric");
+        f.setAccessible(true);
+        Object metric = f.get(cs);
+        boolean twelve = ((Integer) metric.getClass().getMethod("getTimeFormat", new Class[0])
+                .invoke(metric, new Object[0])).intValue() == 11;
+        int hour = arriveMin / 60;
+        int minute = arriveMin % 60;
+        StringBuffer text = new StringBuffer(16);
+        text.append(!twelve ? hour : hour % 12 == 0 ? 12 : hour % 12).append(':');
+        if (minute < 10) text.append('0');
+        text.append(minute);
+        if (twelve) text.append(combiSign(hour < 12 ? 14 : 15));
+        return text.toString();
+    }
+
+    private static String combiSign(int id) throws Exception {
+        Object sign = Class.forName("de.audi.atip.hmi.combi.ddp2.CombiSignConverter")
+                .getMethod("convertSign", new Class[] {Integer.TYPE})
+                .invoke(null, new Object[] {new Integer(id)});
+        return sign != null ? sign.toString() : "";
+    }
+
+    private void pushRgdDirectPath(Object cs, boolean starting, boolean flushHud, boolean flushText,
                                    int maneuverType, int mainElement, int direction, short[] rgiStream,
                                    int distM, boolean distPresent, int bar,
                                    int destDistM, boolean destDistPresent,
-                                   long remSec, boolean remPresent,
+                                   long remSec, boolean remPresent, int arriveMin,
                                    String currentStreet, String turnStreet, String exitInfo) throws Exception {
         Class strClass = "".getClass();
 
@@ -769,12 +983,13 @@ public final class GfxKeep implements Runnable {
                             new Class[] {Integer.TYPE, Short.TYPE, Short.TYPE, Short.TYPE, Boolean.TYPE, Boolean.TYPE})
                             .invoke(navInfo, new Object[] {
                                 new Integer(0),
-                                new Short((short) (remPresent ? ((remSec / 86400L) & 0x7FFF) : 0)),
-                                new Short((short) (remPresent ? ((remSec % 86400L) / 3600L) : 0)),
-                                new Short((short) (remPresent ? ((remSec % 3600L) / 60L) : 0)),
-                                new Boolean(remPresent),
+                                new Short((short) 0),
+                                new Short((short) (arriveMin >= 0 ? arriveMin / 60 : 0)),
+                                new Short((short) (arriveMin >= 0 ? arriveMin % 60 : 0)),
+                                new Boolean(arriveMin >= 0),
                                 new Boolean(false)
                             });
+                    directArrivalSet = arriveMin >= 0;
                 }
             }
         } catch (Throwable t) {
@@ -787,8 +1002,9 @@ public final class GfxKeep implements Runnable {
         /* 3. KOMO RouteInfoElement (DSIKOMOView) */
         pushKomoRouteInfo(cs, starting, mainElement, direction, dText, destCell0, remSec, remPresent, turnStreet, exitInfo);
 
-        /* 4. Direct DDP2 Frame 5 (RGI_EXT) HUD update */
-        if (flushHud || starting) {
+        /* 4. Direct DDP2 Frame 5 (RGI_EXT) HUD update, with what failed the last time */
+        boolean flushArrow = flushHud || starting || hudPending == 2;
+        if (flushArrow || flushText || hudPending == 1) {
             String prefix = ManeuverMapper.formatHudTurnPrefix(mainElement, direction, maneuverType, exitInfo);
             String topCell1;
             if (dText.length() > 0) {
@@ -804,7 +1020,9 @@ public final class GfxKeep implements Runnable {
             } else if (bottomCell2.length() == 0 && currentStreet.length() > 0) {
                 bottomCell2 = currentStreet;
             }
-            pushHudFrame5(cs, starting, topCell1, true, destCell0, bottomCell2, bar, rgiStream);
+            boolean written = pushHudFrame5(cs, starting, topCell1, true, destCell0, bottomCell2, bar,
+                    flushArrow ? rgiStream : null);
+            hudPending = written ? 0 : flushArrow ? 2 : 1;
         }
     }
 
@@ -824,9 +1042,10 @@ public final class GfxKeep implements Runnable {
             Object rie = rieClass.newInstance();
             String remStr = remPresent ? String.valueOf(remSec / 60L) : "";
             rieClass.getField("distanceToElement").set(rie, dText.length() > 0 ? dText : destCell0);
-            rieClass.getField("estimatedTimeToElement").set(rie, remStr);
+            /* rem_sec is to the destination: no phone gives the time to the turn here. */
+            rieClass.getField("estimatedTimeToElement").set(rie, dText.length() > 0 ? "" : remStr);
             rieClass.getField("distanceToManeuver").set(rie, dText);
-            rieClass.getField("estimatedTimeToManeuver").set(rie, remStr);
+            rieClass.getField("estimatedTimeToManeuver").set(rie, "");
             rieClass.getField("routeInfoElementType").setInt(rie, 3);
             rieClass.getField("maneuverDescriptor").set(rie, meArr);
             rieClass.getField("turnToStreet").set(rie, turnStreet);
@@ -886,16 +1105,17 @@ public final class GfxKeep implements Runnable {
         }
     }
 
-    static void pushHudFrame5(Object cs, boolean starting, String cell1TopText, boolean prependSign13,
+    static boolean pushHudFrame5(Object cs, boolean starting, String cell1TopText, boolean prependSign13,
                               String cell0DestText, String cell2BottomText, int bar) {
         short[] defaultRgi = ManeuverMapper.buildDdp2RgiStream(
                 ManeuverMapper.FOLLOW_STREET, ManeuverMapper.DIR_STRAIGHT, ManeuverMapper.MT_STRAIGHT_AHEAD);
-        pushHudFrame5(cs, starting, cell1TopText, prependSign13, cell0DestText, cell2BottomText, bar, defaultRgi);
+        return pushHudFrame5(cs, starting, cell1TopText, prependSign13, cell0DestText, cell2BottomText, bar, defaultRgi);
     }
 
-    static void pushHudFrame5(Object cs, boolean starting, String cell1TopText, boolean prependSign13,
+    /* Without an rgiStream only the texts go out: the arrow and the bar stay as they are. */
+    static boolean pushHudFrame5(Object cs, boolean starting, String cell1TopText, boolean prependSign13,
                               String cell0DestText, String cell2BottomText, int bar, short[] rgiStream) {
-        if (cs == null) return;
+        if (cs == null) return false;
         try {
             Class strClass = "".getClass();
             String topWithSign = cell1TopText != null ? cell1TopText : "";
@@ -967,7 +1187,7 @@ public final class GfxKeep implements Runnable {
             Field fCombi = cs.getClass().getDeclaredField("combiService");
             fCombi.setAccessible(true);
             Object combi = fCombi.get(cs);
-            if (combi == null) return;
+            if (combi == null) return false;
 
             Field fCq = combi.getClass().getDeclaredField("commandQueue");
             fCq.setAccessible(true);
@@ -975,10 +1195,10 @@ public final class GfxKeep implements Runnable {
             Field fFsh = combi.getClass().getDeclaredField("frameStatusHandler");
             fFsh.setAccessible(true);
             Object fsh = fFsh.get(combi);
-            if (cq == null || fsh == null) return;
+            if (cq == null || fsh == null) return false;
 
             Object dsiCtrl = call(cq, "getDSIController");
-            if (dsiCtrl == null) return;
+            if (dsiCtrl == null) return false;
 
             try {
                 Class.forName("de.audi.tghu.combi.ddp2.CombiApplicationStatusHandler")
@@ -1030,12 +1250,14 @@ public final class GfxKeep implements Runnable {
 
             Method mBar = dsiCtrl.getClass().getMethod("setDistanceBar",
                     new Class[] {Integer.TYPE, Short.TYPE, Boolean.TYPE, Boolean.TYPE});
-            mBar.invoke(dsiCtrl, new Object[] {
-                new Integer(5),
-                new Short((short) (bar >= 0 ? bar : 0)),
-                new Boolean(bar < 0),
-                new Boolean(true)
-            });
+            if (rgiStream != null) {
+                mBar.invoke(dsiCtrl, new Object[] {
+                    new Integer(5),
+                    new Short((short) (bar >= 0 ? bar : 0)),
+                    new Boolean(bar < 0),
+                    new Boolean(true)
+                });
+            }
 
             /* Examine activeNaviFrameID:
              *  - When cluster is in MOST map (Frame 6) or Compass (Frame 7), stock
@@ -1096,20 +1318,22 @@ public final class GfxKeep implements Runnable {
                     .append(" req=").append(req).append(" prevReq[5,6,7]=[").append(req5Before).append(',')
                     .append(req6Before).append(',').append(req7Before).append(']')
                     .append(" top=\"").append(topWithSign).append("\" dest=\"").append(destStr)
-                    .append("\" bottom=\"").append(bottomStr).append("\" bar=").append(bar).toString());
+                    .append("\" bottom_len=").append(bottomStr.length()).append(" bar=").append(bar).toString());
+            return true;
         } catch (Throwable t) {
             if (starting) note("pushHudFrame5 failed: ", t);
+            return false;
         }
     }
 
-    static void clearHudFrame5(Object cs) {
-        if (cs == null) return;
+    static boolean clearHudFrame5(Object cs) {
+        if (cs == null) return false;
         try {
             Class strClass = "".getClass();
             Field fCombi = cs.getClass().getDeclaredField("combiService");
             fCombi.setAccessible(true);
             Object combi = fCombi.get(cs);
-            if (combi == null) return;
+            if (combi == null) return false;
 
             Field fCq = combi.getClass().getDeclaredField("commandQueue");
             fCq.setAccessible(true);
@@ -1117,10 +1341,10 @@ public final class GfxKeep implements Runnable {
             Field fFsh = combi.getClass().getDeclaredField("frameStatusHandler");
             fFsh.setAccessible(true);
             Object fsh = fFsh.get(combi);
-            if (cq == null || fsh == null) return;
+            if (cq == null || fsh == null) return false;
 
             Object dsiCtrl = call(cq, "getDSIController");
-            if (dsiCtrl == null) return;
+            if (dsiCtrl == null) return false;
 
             Method mBar = dsiCtrl.getClass().getMethod("setDistanceBar",
                     new Class[] {Integer.TYPE, Short.TYPE, Boolean.TYPE, Boolean.TYPE});
@@ -1159,7 +1383,9 @@ public final class GfxKeep implements Runnable {
                         .invoke(dsiCtrl, new Object[] {new Integer(3), new Integer(1)});
             } catch (Throwable ignored) {
             }
-        } catch (Throwable ignored) {
+            return true;
+        } catch (Throwable t) {
+            return false;
         }
     }
 
@@ -1179,6 +1405,12 @@ public final class GfxKeep implements Runnable {
     private void stopRgd(long now, String why) {
         boolean wasStock = rgdUsingStockPath;
         rgdActive = false;
+        rgdTornPolls = 0;
+        arrivalRefused = false;
+        hudPending = 0;
+        stopPending = true;
+        stopWasStock = wasStock;
+        clearTries = 0;
         stockFrame5Verified = false;
         rgdZeroSince = 0L;
         rgdRerouteHeld = false;
@@ -1192,40 +1424,72 @@ public final class GfxKeep implements Runnable {
         lastDistM = -1;
         lastBar = -2;
         lastDestDistM = -1;
-        lastRemSec = -1L;
+        lastRemMin = -1L;
+        lastArriveMin = -1;
         lastTurnStreet = "";
         lastCurrentStreet = "";
         lastExitInfo = "";
         log(now, sb("RGD inactive [").append(wasStock ? "stock" : "direct").append("] (").append(why)
                 .append("): clearing HUD/cluster route guidance").toString());
+        clearRgd(now);
+    }
+
+    /* What could not be cleared is still marked, and the next poll tries that again,
+     * unless the car's own route has started by then: that one writes over it. */
+    private void clearRgd(long now) {
         try {
             Object cs = call(nav(), "getClusterService");
             if (cs == null) {
                 return;
             }
-            try {
-                Class dtnmClass = Class.forName("org.dsi.ifc.navigation.DistanceToNextManeuver");
-                Object zeroDtnm = dtnmClass.getConstructor(
-                        new Class[] {Boolean.TYPE, Integer.TYPE, Boolean.TYPE, Integer.TYPE})
-                        .newInstance(new Object[] {
-                            new Boolean(false), new Integer(0), new Boolean(false), new Integer(0)
-                        });
-                Object dsiResp = Class.forName("de.audi.tghu.navi.app.command.DSIResponseContainer")
-                        .getMethod("getInstance", new Class[0]).invoke(null, new Object[0]);
-                dsiResp.getClass().getMethod("setDistanceToNextManeuver", new Class[] {dtnmClass})
-                        .invoke(dsiResp, new Object[] {zeroDtnm});
-            } catch (Throwable ignored) {
+            if (ownRouteGuides()) {
+                /* The arrival time in the cockpit is the car's own by now. */
+                arrivalInTab = false;
+                stockArrival = -1;
+                directArrivalSet = false;
+                if (clearTries > 0) {
+                    stopPending = false;
+                    return;
+                }
             }
-            try {
-                Class rieClass = Class.forName("org.dsi.ifc.komoview.RouteInfoElement");
-                Object emptyArr = Array.newInstance(rieClass, 0);
-                cs.getClass().getMethod("setRouteInfo", new Class[] {emptyArr.getClass()})
-                        .invoke(cs, new Object[] {emptyArr});
-            } catch (Throwable ignored) {
+            if (stopPending) {
+                try {
+                    Class dtnmClass = Class.forName("org.dsi.ifc.navigation.DistanceToNextManeuver");
+                    Object zeroDtnm = dtnmClass.getConstructor(
+                            new Class[] {Boolean.TYPE, Integer.TYPE, Boolean.TYPE, Integer.TYPE})
+                            .newInstance(new Object[] {
+                                new Boolean(false), new Integer(0), new Boolean(false), new Integer(0)
+                            });
+                    Object dsiResp = Class.forName("de.audi.tghu.navi.app.command.DSIResponseContainer")
+                            .getMethod("getInstance", new Class[0]).invoke(null, new Object[0]);
+                    dsiResp.getClass().getMethod("setDistanceToNextManeuver", new Class[] {dtnmClass})
+                            .invoke(dsiResp, new Object[] {zeroDtnm});
+                } catch (Throwable ignored) {
+                }
+                try {
+                    Class rieClass = Class.forName("org.dsi.ifc.komoview.RouteInfoElement");
+                    Object emptyArr = Array.newInstance(rieClass, 0);
+                    cs.getClass().getMethod("setRouteInfo", new Class[] {emptyArr.getClass()})
+                            .invoke(cs, new Object[] {emptyArr});
+                } catch (Throwable ignored) {
+                }
             }
-            if (wasStock) {
+            showArrivalTab(now, cs, -1);
+            if (stockArrival >= 0 || directArrivalSet) {
+                try {
+                    updateArrivalTime(cs, -1);
+                    stockArrival = -1;
+                    directArrivalSet = false;
+                } catch (Throwable ignored) {
+                }
+            }
+            if (!stopPending) {
+                return;
+            }
+            if (stopWasStock) {
                 cs.getClass().getMethod("updateRgActive", new Class[] {Boolean.TYPE})
                         .invoke(cs, new Object[] {new Boolean(false)});
+                stopPending = false;
                 if (carplayOnCockpit() && getView() != MAP) {
                     try {
                         setView(MAP);
@@ -1253,10 +1517,10 @@ public final class GfxKeep implements Runnable {
                     mDef.invoke(cs, new Object[0]);
                 } catch (Throwable ignored) {
                 }
-                clearHudFrame5(cs);
+                stopPending = !clearHudFrame5(cs);
             }
         } catch (Throwable t) {
-            note("stopRgd failed: ", t);
+            if (clearTries == 0) note("stopRgd failed: ", t);
         }
     }
 

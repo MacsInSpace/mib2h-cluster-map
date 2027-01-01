@@ -79,7 +79,14 @@ int main(void)
     static const unsigned char active[] = { 0x80, 0x03, 0x08, 0x01 };
     expect("0x8003 rerouting -> active", reroute, sizeof reroute, (int)sizeof active, active);
     static const unsigned char inactive[] = { 0x80, 0x03, 0x08, 0x02 };
+    expect("0x8007 unknown distance while rerouting still keeps it", unknown, sizeof unknown, (int)sizeof dist, dist);
     expect("0x8003 inactive passes", inactive, sizeof inactive, NAV_TRANSLATE_PASS, NULL);
+    /* a destination and no step: nothing for the turn, and not the ended route's 450 m */
+    static const unsigned char destonly[] = { 0x80, 0x07, 0x12, 0x05, 0x0a, 0x03, 0x08, 0xf4, 0x03 };
+    expect("0x8007 without a step after a route's end is dropped", destonly, sizeof destonly, NAV_TRANSLATE_DROP, NULL);
+    expect("0x8007 450 m again", pos, sizeof pos, (int)sizeof dist, dist);
+    nav_translate_reset();
+    expect("0x8007 without a step in a new session is dropped", destonly, sizeof destonly, NAV_TRANSLATE_DROP, NULL);
 
     static const unsigned char other[] = { 0x80, 0x04, 0x10, 0x01 };
     expect("0x8004 passes untouched", other, sizeof other, NAV_TRANSLATE_PASS, NULL);
@@ -91,6 +98,45 @@ int main(void)
     static const unsigned char g2[] = { 0x80, 0x06, 0x0a, 0x3b, 0x0a, 0x07, 0x08, 0x23, 0x10, 0x02, 0x18, 0x8e, 0x02, 0x22, 0x1c, 0x0a, 0x1a, 0x45, 0x78, 0x61, 0x6d, 0x70, 0x6c, 0x65, 0x20, 0x52, 0x6f, 0x61, 0x64, 0x20, 0x2f, 0x20, 0x53, 0x65, 0x63, 0x6f, 0x6e, 0x64, 0x20, 0x52, 0x69, 0x6e, 0x67, 0x1a, 0x06, 0x0a, 0x04, 0x08, 0x04, 0x10, 0x01, 0x1a, 0x04, 0x0a, 0x02, 0x08, 0x04, 0x1a, 0x04, 0x0a, 0x02, 0x08, 0x01, 0x0a, 0x09, 0x0a, 0x07, 0x08, 0x23, 0x10, 0x02, 0x18, 0x8e, 0x02 };
     static const unsigned char g2_out[] = { 0x80, 0x04, 0x0a, 0x1a, 0x45, 0x78, 0x61, 0x6d, 0x70, 0x6c, 0x65, 0x20, 0x52, 0x6f, 0x61, 0x64, 0x20, 0x2f, 0x20, 0x53, 0x65, 0x63, 0x6f, 0x6e, 0x64, 0x20, 0x52, 0x69, 0x6e, 0x67, 0x10, 0x02, 0x18, 0x0d, 0x28, 0x02, 0x30, 0x8e, 0x02 };
     expect("golden roundabout exit 2 at 270 -> 0x8004", g2, sizeof g2, (int)sizeof g2_out, g2_out);
+
+    /* a number cut short is not 0 or 5, and does not replace the last good distance */
+    static const unsigned char nonum[] = { 0x80, 0x07, 0x0a, 0x03, 0x0a, 0x01, 0x08 };
+    static const unsigned char cutnum[] = { 0x80, 0x07, 0x0a, 0x04, 0x0a, 0x02, 0x08, 0x85 };
+    static const unsigned char wide[] = { 0x80, 0x07, 0x0a, 0x08, 0x0a, 0x06, 0x08, 0x85, 0x80, 0x80, 0x80, 0x10 };
+    static const unsigned char notype[] = { 0x80, 0x06, 0x0a, 0x03, 0x0a, 0x01, 0x08 };
+    static const unsigned char cutstatus[] = { 0x80, 0x03, 0x08 };
+    static const unsigned char kept[] = { 0x80, 0x05, 0x08, 0xc2, 0x03, 0x10, 0x00 };
+    expect("0x8007 450 m before broken ones", pos, sizeof pos, (int)sizeof dist, dist);
+    expect("0x8007 distance without a number is dropped", nonum, sizeof nonum, NAV_TRANSLATE_DROP, NULL);
+    expect("0x8007 distance cut in the middle is dropped", cutnum, sizeof cutnum, NAV_TRANSLATE_DROP, NULL);
+    expect("0x8007 distance of 2^32 + 5 is not 5 m", wide, sizeof wide, (int)sizeof kept, kept);
+    expect("0x8006 manoeuvre without a number is dropped", notype, sizeof notype, NAV_TRANSLATE_DROP, NULL);
+    expect("0x8003 without a number passes", cutstatus, sizeof cutstatus, NAV_TRANSLATE_PASS, NULL);
+    expect("...and 450 m is still there", unknown, sizeof unknown, (int)sizeof dist, dist);
+    /* 450 m, then a field cut short, as a session's first message: no distance to keep */
+    static const unsigned char half[] = { 0x80, 0x07, 0x0a, 0x05, 0x0a, 0x03, 0x08, 0xc2, 0x03, 0x10 };
+    nav_translate_reset();
+    expect("0x8007 broken after its distance is dropped", half, sizeof half, NAV_TRANSLATE_DROP, NULL);
+    expect("...and leaves no distance behind", unknown, 2, NAV_TRANSLATE_DROP, NULL);
+
+    /* The next turn does not start with the last one's countdown. */
+    static const unsigned char leftturn[] = {
+        0x80, 0x06,
+        0x0a, 0x1d,
+        0x0a, 0x02, 0x08, 0x07,                        /* maneuver { type 7, left } */
+        0x12, 0x0c, 0x0a, 0x0a, 'T','u','r','n',' ','r','i','g','h','t',
+        0x22, 0x09, 0x0a, 0x07, 'M','a','i','n',' ','S','t',
+    };
+    static const unsigned char leftturn_out[] = {
+        0x80, 0x04, 0x0a, 0x07, 'M','a','i','n',' ','S','t', 0x10, 0x01, 0x18, 0x04,
+    };
+    expect("right turn", state, sizeof state, (int)sizeof turn, turn);
+    expect("...in 450 m", pos, sizeof pos, (int)sizeof dist, dist);
+    expect("the same turn again", state, sizeof state, (int)sizeof turn, turn);
+    expect("...keeps its 450 m", destonly, sizeof destonly, (int)sizeof kept, kept);
+    expect("another turn", leftturn, sizeof leftturn, (int)sizeof leftturn_out, leftturn_out);
+    expect("...is not 0 m away when the phone does not know", unknown, sizeof unknown, NAV_TRANSLATE_DROP, NULL);
+    expect("...does not get the last one's 450 m", destonly, sizeof destonly, NAV_TRANSLATE_DROP, NULL);
 
     /* truncated and garbage input must not crash or overrun */
     expect("truncated 0x8006", state, 9, NAV_TRANSLATE_DROP, NULL);

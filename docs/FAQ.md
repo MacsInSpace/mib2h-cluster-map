@@ -825,12 +825,14 @@ distance and road name, on the trains where that jar is known to fit
 head-up display the arrow shows there too (discussion #197). On an Audi
 A6/A7 C7.5 (`K3663`), `GAL_NAV_RGD_STATE=1` puts Android Auto's arrow,
 distance and distance bar on the factory head-up display and cockpit
-(car-tested on one A6, #215), and as a test on A6 C7.5 `P3634` (the same
+(car-tested on one A6, #215), with `GAL_DUALSCREEN_AAP_MINOR=6` also the
+distance and arrival time at the destination in the cockpit, and as a test on A6 C7.5 `P3634` (the same
 code, #351). Other Audis have no such jar yet. Showing the arrows and the map together works on SEAT
 with `CLUSTERMAP_KEEP_ARROWS=1`; on VW leave it at 0, because the map has
 gone blank when a route starts there (#44 is the exception).
 
 - **Arrival time, remaining distance, lanes** in the car's own guidance:
+  the first two only on that Audi, as above. Elsewhere
   Android Auto sends one manoeuvre at a time, and the car's guidance would
   need a jar built per firmware. Not planned now (#119).
 - **What the left dial shows** is chosen by the cockpit's own menu (for
@@ -969,7 +971,8 @@ and plugged in again.
 
 The turn pictograms need `GAL_DUALSCREEN_AAP_MINOR` at 5 or lower, the
 shipped value (#4); the hook translates the newer navigation messages, so 6
-and 7 should work too, still to be tested on a car.
+and 7 should work too. The HUD arrows of one Audi A6 do at 6; the pictograms
+are still to be tested on a car.
 
 </details>
 

@@ -361,6 +361,12 @@ int main(void)
         s.seq = 4294967295u;
         s.dist_m = 20000000u;
         s.dist_present = 1;
+        s.dest_m = 20000000u;
+        s.dest_present = 1;
+        s.rem_sec = 1000000u;
+        s.rem_present = 1;
+        s.arrive_min = 1439u;
+        s.arrive_present = 1;
         s.turn_angle = -180;
         s.angle_present = 1;
         line = render(&s);
@@ -423,6 +429,170 @@ int main(void)
     }
 
     {
+        /*
+         * The trip: 0x8007 as a 1.6+ phone sends it, before nav_translate, whose
+         * 1.2 form has no room for it.
+         * { step { distance { meters 450 } time 30 }
+         *   dest { distance { meters 11200, display "11 km", units 2 } eta "17:11" time 900 }
+         *   dest { distance { meters 30000 } time 3000 } }   <- after the stopover
+         */
+        static const unsigned char turn[] = { 0x80, 0x04, 0x10, 0x02, 0x18, 0x04 };
+        static const unsigned char dist[] = { 0x80, 0x05, 0x08, 0xc2, 0x03, 0x10, 0x1e };
+        static const unsigned char trip[] = {
+            0x80, 0x07,
+            0x0a, 0x07, 0x0a, 0x03, 0x08, 0xc2, 0x03, 0x10, 0x1e,
+            0x12, 0x18,
+            0x0a, 0x0c, 0x08, 0xc0, 0x57, 0x12, 0x05, '1','1',' ','k','m', 0x18, 0x02,
+            0x12, 0x05, '1','7',':','1','1',
+            0x18, 0x84, 0x07,
+            0x12, 0x09, 0x0a, 0x04, 0x08, 0xb0, 0xea, 0x01, 0x18, 0xb8, 0x17,
+        };
+        /* the same step, and a destination whose metres are -1 (unknown), time 840 */
+        static const unsigned char notdist[] = {
+            0x80, 0x07, 0x0a, 0x05, 0x0a, 0x03, 0x08, 0xc2, 0x03,
+            0x12, 0x10, 0x0a, 0x0b, 0x08, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01,
+            0x18, 0xc8, 0x06,
+        };
+        /* a destination with metres 500 only (no time) */
+        static const unsigned char nottime[] = { 0x80, 0x07, 0x12, 0x05, 0x0a, 0x03, 0x08, 0xf4, 0x03 };
+        static const unsigned char steponly[] = { 0x80, 0x07, 0x0a, 0x05, 0x0a, 0x03, 0x08, 0xc2, 0x03 };
+        static const unsigned char cut[] = { 0x80, 0x07, 0x12, 0x40, 0x0a, 0x03, 0x08, 0xf4, 0x03 };
+        static const unsigned char arrived[] = { 0x80, 0x07, 0x12, 0x06, 0x0a, 0x02, 0x08, 0x00, 0x18, 0x00 };
+        static const unsigned char rerouting[] = { 0x80, 0x03, 0x08, 0x03 };
+        static const unsigned char inactive[] = { 0x80, 0x03, 0x08, 0x02 };
+        static const unsigned char sharp[] = { 0x80, 0x04, 0x10, 0x01, 0x18, 0x05 };
+
+        nav_rgd_reset(&s);
+        check(nav_rgd_feed(&s, trip, sizeof trip) == 0, "trip data with no route is no change");
+        nav_rgd_feed(&s, turn, sizeof turn);
+        check(nav_rgd_feed(&s, trip, sizeof trip) == 1, "trip data on a route is a change");
+        check(nav_rgd_feed(&s, trip, sizeof trip) == 0, "the same trip data again is no change");
+        nav_rgd_feed(&s, dist, sizeof dist);
+        expect_text("distance and time to the first destination, not the one after it", &s,
+                    "seq=3\nwriter=android_auto\nactive=1\nroute_state=1\n"
+                    "maneuver_type=2\nturn_angle=1000\nangle_present=0\njunction_type=-1\n"
+                    "driving_side=-1\ndist_m=450\ndist_present=1\n"
+                    "dest_dist_m=11200\ndest_dist_present=1\nrem_sec=900\nrem_present=1\n"
+                    "arrive_min=1031\narrive_present=1\nend=3\n");
+        nav_rgd_feed(&s, sharp, sizeof sharp);
+        check(strstr(render(&s), "dist_present=0\ndest_dist_m=11200\ndest_dist_present=1\nrem_sec=900\n") != NULL,
+              "a new manoeuvre keeps the trip data");
+        nav_rgd_feed(&s, rerouting, sizeof rerouting);
+        check(strstr(render(&s), "dest_dist_m=11200\n") != NULL, "rerouting keeps the trip data");
+
+        nav_rgd_feed(&s, notdist, sizeof notdist);
+        check(strstr(render(&s), "dest_dist") == NULL && strstr(render(&s), "rem_sec=840\nrem_present=1\n") != NULL,
+              "an unknown distance goes, the time stays");
+        nav_rgd_feed(&s, nottime, sizeof nottime);
+        check(strstr(render(&s), "dest_dist_m=500\ndest_dist_present=1\n") != NULL && strstr(render(&s), "rem_") == NULL,
+              "no time in the message: not the old one");
+        check(strstr(render(&s), "arrive_") == NULL, "no arrival time in the message: not the old one");
+        nav_rgd_feed(&s, steponly, sizeof steponly);
+        check(strstr(render(&s), "dest_dist") == NULL && strstr(render(&s), "rem_") == NULL,
+              "no destination in the message: no trip data (an app that sends none)");
+        nav_rgd_feed(&s, trip, sizeof trip);
+        nav_rgd_feed(&s, cut, sizeof cut);
+        check(strstr(render(&s), "dest_dist") == NULL, "a destination cut short is not read");
+        nav_rgd_feed(&s, arrived, sizeof arrived);
+        check(strstr(render(&s), "dest_dist_m=0\ndest_dist_present=1\nrem_sec=0\nrem_present=1\n") != NULL,
+              "0 m and 0 s are values, not absent");
+
+        {
+            /* Field order is free, the last of a repeated value counts, -1 seconds is unknown. */
+            static const unsigned char swapped[] = { 0x80, 0x07, 0x12, 0x09, 0x18, 0x01, 0x18, 0x3c, 0x0a, 0x03, 0x08, 0xf4, 0x03 };
+            static const unsigned char minus1[] = {
+                0x80, 0x07, 0x12, 0x10, 0x0a, 0x03, 0x08, 0xf4, 0x03,
+                0x18, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01,
+            };
+            /* Broken numbers inside whole lengths: none of these may turn into a value. */
+            static const struct { const char *name; unsigned n; unsigned char m[24]; } bad[] = {
+                { "a time with no number", 5, { 0x80, 0x07, 0x12, 0x01, 0x18 } },
+                { "a time cut in the middle", 6, { 0x80, 0x07, 0x12, 0x02, 0x18, 0x85 } },
+                { "a distance with no number", 7, { 0x80, 0x07, 0x12, 0x03, 0x0a, 0x01, 0x08 } },
+                { "a time of 2^32 + 5", 10, { 0x80, 0x07, 0x12, 0x06, 0x18, 0x85, 0x80, 0x80, 0x80, 0x10 } },
+                { "a length of 2^32 + 2", 10, { 0x80, 0x07, 0x12, 0x82, 0x80, 0x80, 0x80, 0x10, 0x18, 0x3c } },
+                { "a time past 64 bits", 15, { 0x80, 0x07, 0x12, 0x0b, 0x18, 0x85, 0x80, 0x80, 0x80, 0x80,
+                                               0x80, 0x80, 0x80, 0x80, 0x02 } },
+                { "a number of 11 bytes", 16, { 0x80, 0x07, 0x12, 0x0c, 0x18, 0x85, 0x80, 0x80, 0x80, 0x80,
+                                                0x80, 0x80, 0x80, 0x80, 0x80, 0x00 } },
+                { "a good time, then a cut field", 8, { 0x80, 0x07, 0x12, 0x04, 0x18, 0x3c, 0x12, 0x09 } },
+            };
+            unsigned i;
+            nav_rgd_feed(&s, swapped, sizeof swapped);
+            check(strstr(render(&s), "dest_dist_m=500\ndest_dist_present=1\nrem_sec=60\nrem_present=1\n") != NULL,
+                  "time before distance reads the same");
+            nav_rgd_feed(&s, minus1, sizeof minus1);
+            check(strstr(render(&s), "dest_dist_m=500\n") != NULL && strstr(render(&s), "rem_") == NULL,
+                  "-1 seconds is unknown, the distance stays");
+            for (i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+                nav_rgd_feed(&s, trip, sizeof trip);
+                nav_rgd_feed(&s, bad[i].m, bad[i].n);
+                check(strstr(render(&s), "dest_dist") == NULL && strstr(render(&s), "rem_") == NULL, bad[i].name);
+            }
+        }
+
+        {
+            /* The arrival as the phone writes it, 24 or 12 hours; anything else is no time. */
+            static const struct { const char *text; int min; } eta[] = {
+                { "17:11", 1031 }, { "0:05", 5 }, { "00:00", 0 }, { "23:59", 1439 }, { "9.30", 570 },
+                { "3:44 PM", 944 }, { "3:44\xe2\x80\xafpm", 944 }, { "3:44 p.m.", 944 }, { "3:44AM", 224 },
+                { "12:05 AM", 5 }, { "12:05 PM", 725 },
+                { "", -1 }, { "24:00", -1 }, { "17:60", -1 }, { "17:1", -1 }, { "117:11", -1 }, { "1711", -1 },
+                { "17:111", -1 }, { "13:00 PM", -1 }, { "0:10 AM", -1 }, { "17:11 GMT+1", -1 }, { "3:44 P", -1 },
+                { "3:44\xc2\xa0p.m.", 944 }, { "3:44 p.m", -1 }, { "3:44 pm.", -1 },
+                { "tomorrow", -1 }, { ":11", -1 }, { "17:", -1 },
+            };
+            unsigned i;
+            for (i = 0; i < sizeof eta / sizeof eta[0]; ++i) {
+                unsigned char m[64];
+                char want[48], name[64];
+                unsigned n = (unsigned)strlen(eta[i].text);
+                m[0] = 0x80; m[1] = 0x07; m[2] = 0x12; m[3] = (unsigned char)(n + 4u);
+                m[4] = 0x12; m[5] = (unsigned char)n;
+                memcpy(m + 6, eta[i].text, n);
+                m[6u + n] = 0x18; m[7u + n] = 0x3c;
+                nav_rgd_feed(&s, trip, sizeof trip);
+                nav_rgd_feed(&s, m, n + 8u);
+                snprintf(want, sizeof want, "rem_present=1\narrive_min=%d\narrive_present=1\n", eta[i].min);
+                snprintf(name, sizeof name, "arrival time \"%s\"", eta[i].text);
+                check(eta[i].min >= 0 ? strstr(render(&s), want) != NULL
+                                      : strstr(render(&s), "arrive_") == NULL && strstr(render(&s), "rem_sec=60\n") != NULL, name);
+            }
+        }
+
+        nav_rgd_feed(&s, trip, sizeof trip);
+        nav_rgd_feed(&s, inactive, sizeof inactive);
+        nav_rgd_feed(&s, turn, sizeof turn);
+        check(strstr(render(&s), "dest_dist") == NULL && strstr(render(&s), "rem_") == NULL &&
+              strstr(render(&s), "arrive_") == NULL,
+              "the end of a route drops the trip data: the next route starts without it");
+    }
+
+    {
+        /* A broken status, turn or distance leaves the state as it was: a number cut short is not 0. */
+        static const unsigned char turn[] = { 0x80, 0x04, 0x10, 0x02, 0x18, 0x04 };
+        static const unsigned char dist[] = { 0x80, 0x05, 0x08, 0xc2, 0x03, 0x10, 0x1e };
+        static const struct { const char *name; unsigned n; unsigned char m[12]; } bad[] = {
+            { "a status with no number does not end the route", 3, { 0x80, 0x03, 0x08 } },
+            { "a turn cut in its event changes nothing", 5, { 0x80, 0x04, 0x10, 0x01, 0x18 } },
+            { "a turn cut in its road changes nothing", 5, { 0x80, 0x04, 0x0a, 0x40, 'x' } },
+            { "a turn cut in its picture changes nothing", 9, { 0x80, 0x04, 0x10, 0x01, 0x18, 0x05, 0x22, 0x40, 0x89 } },
+            { "a distance with no number is not 0 m", 3, { 0x80, 0x05, 0x08 } },
+            { "a distance cut in the middle is not 5 m", 4, { 0x80, 0x05, 0x08, 0x85 } },
+            { "a distance of 2^32 + 5 is not 5 m", 8, { 0x80, 0x05, 0x08, 0x85, 0x80, 0x80, 0x80, 0x10 } },
+        };
+        char want[2048];
+        unsigned i;
+        for (i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+            nav_rgd_reset(&s);
+            nav_rgd_feed(&s, turn, sizeof turn);
+            nav_rgd_feed(&s, dist, sizeof dist);
+            strcpy(want, render(&s));
+            check(nav_rgd_feed(&s, bad[i].m, bad[i].n) == 0 && strcmp(render(&s), want) == 0, bad[i].name);
+        }
+    }
+
+    {
         /* Not ours, or broken: no change, no crash. */
         static const unsigned char other[] = { 0x80, 0x06, 0x0a, 0x00 };
         static const unsigned char trunc[] = { 0x80, 0x04, 0x0a, 0x40, 'x' };
@@ -438,7 +608,8 @@ int main(void)
             const char *t;
             unsigned j, len = 2u + (seed >> 8) % 60u;
             for (j = 0; j < sizeof junk; ++j) { seed = seed * 1103515245u + 12345u; junk[j] = (unsigned char)(seed >> 16); }
-            junk[0] = 0x80; junk[1] = (unsigned char)(3u + i % 3u);
+            junk[0] = 0x80; junk[1] = (unsigned char)(i % 4u == 3u ? 7u : 3u + i % 4u);
+            if (i % 4u == 3u && len > 4u) { junk[2] = 0x12; junk[3] = (unsigned char)(len - 4u); }   /* into the destination */
             (void)nav_rgd_feed(&s, junk, len);
             t = render(&s);
             if (!clean_utf8(s.road) || !accepts(t, (unsigned)strlen(t))) dirty = 1;

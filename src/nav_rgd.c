@@ -16,6 +16,12 @@
  *                                   image=4 turnNumber=5 turnAngle=6
  *   0x8005 NavigationNextTurnDistanceEvent  distanceMeters=1 timeToTurnSeconds=2
  *
+ * and one 1.6+ message as the phone sent it, for the trip, which the 1.2 form
+ * has no room for (a phone at 1.5 or older never sends it):
+ *
+ *   0x8007 NavigationCurrentPosition  step=1 (not read here) destination=2, repeated:
+ *          { distance=1 { meters=1 } estimatedTimeAtArrival=2 (string) timeToArrivalSeconds=3 }
+ *
  * Output: the reader's key=value lines, with iAP2's codes, so its
  * ManeuverMapper stays the one place that knows the Audi symbols:
  *
@@ -25,12 +31,15 @@
  *   turn_angle + angle_present (-180..180, right positive; 1000 when there
  *   is none), junction_type (1 roundabout, -1 not set), driving_side
  *   (0 right, 1 left, -1 not known), dist_m + dist_present, turn_road,
- *   and last end=<seq>.
+ *   dest_dist_m + dest_dist_present and rem_sec + rem_present (metres and
+ *   seconds to the first destination, only when the phone gives them),
+ *   arrive_min + arrive_present (the arrival there in minutes after midnight,
+ *   from the phone's own text: the unit's clock starts at 1 January on every
+ *   boot), and last end=<seq>.
  *
  * No source_name: the reader shows it as the street when there is no road
- * name. Android Auto has nothing for dest_dist_*, rem_*, step_dist_m,
- * current_road or exit_info, so they are left out and the reader uses its
- * defaults.
+ * name. step_dist_m, current_road and exit_info are left out, so the reader
+ * uses its defaults.
  *
  * On the units /tmp is /dev/shmem, which has no rename(), so the file is
  * rewritten in place, in one write(), as the CarPlay proxy does
@@ -49,16 +58,40 @@
 /* ---- a bounded protobuf reader (as in nav_translate.c) ------------------ */
 typedef struct { const unsigned char *p, *e; } pb;
 
+/*
+ * One number. A number cut short or too big must not turn into a believable
+ * one, such as 0 m or 0 s to go: 0 when it doesn't end, or doesn't fit 64
+ * bits; past 32 bits it saturates, so a -1 is out of every range.
+ */
+static int pb_num(pb *s, unsigned *v)
+{
+    unsigned long long n = 0u;
+    int sh;
+    for (sh = 0; sh < 70 && s->p < s->e; sh += 7) {
+        unsigned char b = *s->p++;
+        if (sh == 63 && b > 1u) return 0;
+        n |= (unsigned long long)(b & 0x7fu) << sh;
+        if (!(b & 0x80u)) {
+            *v = n > 0xffffffffu ? 0xffffffffu : (unsigned)n;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Set when a status, turn or distance turns out broken: nav_rgd_feed then ignores all of it. */
+static int g_broken;
+
+static void pb_break(pb *s)
+{
+    g_broken = 1;
+    s->p = s->e;
+}
+
 static unsigned pb_var(pb *s)
 {
     unsigned v = 0u;
-    int sh = 0;
-    while (s->p < s->e) {
-        unsigned char b = *s->p++;
-        if (sh <= 28) v |= (unsigned)(b & 0x7fu) << sh;
-        if (!(b & 0x80u)) break;
-        sh += 7;
-    }
+    if (!pb_num(s, &v)) { pb_break(s); return 0u; }
     return v;
 }
 
@@ -75,12 +108,14 @@ static int pb_tag(pb *s, unsigned *f, unsigned *w)
 
 static void pb_skip(pb *s, unsigned w)
 {
-    unsigned left = (unsigned)(s->e - s->p), n;
+    unsigned n;
     if (w == 0u) { (void)pb_var(s); return; }
-    if (w == 2u) { n = pb_var(s); left = (unsigned)(s->e - s->p); s->p += n < left ? n : left; return; }
-    if (w == 5u) { s->p += left >= 4u ? 4u : left; return; }
-    if (w == 1u) { s->p += left >= 8u ? 8u : left; return; }
-    s->p = s->e;
+    if (w == 2u) n = pb_var(s);
+    else if (w == 5u) n = 4u;
+    else if (w == 1u) n = 8u;
+    else { pb_break(s); return; }
+    if (n > (unsigned)(s->e - s->p)) pb_break(s);
+    else s->p += n;
 }
 
 /*
@@ -93,7 +128,7 @@ static void pb_str(pb *s, char *dst, unsigned cap)
 {
     unsigned n = pb_var(s), i = 0u, j = 0u;
     const unsigned char *p = s->p;
-    if (n > (unsigned)(s->e - s->p)) n = (unsigned)(s->e - s->p);
+    if (n > (unsigned)(s->e - s->p)) { pb_break(s); n = 0u; }
     s->p += n;
     while (i < n && j + 1u < cap) {
         unsigned c = p[i], need, k;
@@ -208,7 +243,17 @@ void nav_rgd_reset(nav_rgd *s)
     s->driving_side = -1;
 }
 
-/* No route: the turn and its distance go; the driving side stays (it is the country's). */
+static void drop_trip(nav_rgd *s)
+{
+    s->dest_present = 0;
+    s->dest_m = 0u;
+    s->rem_present = 0;
+    s->rem_sec = 0u;
+    s->arrive_present = 0;
+    s->arrive_min = 0u;
+}
+
+/* No route: the turn, its distance and the trip go; the driving side stays (it is the country's). */
 static void drop_route(nav_rgd *s)
 {
     s->active = 0;
@@ -219,6 +264,7 @@ static void drop_route(nav_rgd *s)
     s->dist_present = 0;
     s->dist_m = 0u;
     memset(s->road, 0, sizeof s->road);
+    drop_trip(s);
 }
 
 static void route_on(nav_rgd *s)
@@ -295,6 +341,101 @@ static void feed_distance(nav_rgd *s, pb m)
     }
 }
 
+/* One whole field: its tag, and its number or its content. 0 when it is broken. */
+static int pb_field(pb *s, unsigned *tag, unsigned *v, pb *sub)
+{
+    unsigned n;
+    if (!pb_num(s, tag)) return 0;
+    switch (*tag & 7u) {
+    case 0u: return pb_num(s, v);
+    case 1u: n = 8u; break;
+    case 2u: if (!pb_num(s, &n)) return 0; break;
+    case 5u: n = 4u; break;
+    default: return 0;
+    }
+    if (n > (unsigned)(s->e - s->p)) return 0;
+    sub->p = s->p;
+    sub->e = s->p + n;
+    s->p += n;
+    return 1;
+}
+
+#define FIELD_NUM(f) ((f) << 3)
+#define FIELD_SUB(f) (((f) << 3) | 2u)
+
+/*
+ * "17:11", "3:44 PM" or "3:44 p.m." (Android may put a narrow no-break space
+ * before PM) as minutes after midnight; -1 for anything else.
+ */
+static int arrival_minutes(pb t)
+{
+    unsigned h = 0u, m = 0u, digits = 0u;
+    int pm, dots;
+    while (t.p < t.e && *t.p >= '0' && *t.p <= '9' && digits < 2u) { h = h * 10u + (*t.p++ - '0'); ++digits; }
+    if (digits == 0u || t.e - t.p < 3 || (t.p[0] != ':' && t.p[0] != '.') ||
+        t.p[1] < '0' || t.p[1] > '5' || t.p[2] < '0' || t.p[2] > '9') return -1;
+    m = (unsigned)(t.p[1] - '0') * 10u + (unsigned)(t.p[2] - '0');
+    t.p += 3;
+    if (t.p == t.e) return h < 24u ? (int)(h * 60u + m) : -1;
+    if (t.e - t.p >= 3 && (memcmp(t.p, "\xe2\x80\xaf", 3) == 0)) t.p += 3;
+    else if (t.e - t.p >= 2 && memcmp(t.p, "\xc2\xa0", 2) == 0) t.p += 2;
+    else if (*t.p == ' ') ++t.p;
+    if (t.p == t.e) return -1;
+    pm = (*t.p | 0x20) == 'p';
+    if (!pm && (*t.p | 0x20) != 'a') return -1;
+    ++t.p;
+    dots = t.p < t.e && *t.p == '.';
+    t.p += dots;
+    if (t.p == t.e || (*t.p | 0x20) != 'm') return -1;
+    ++t.p;
+    if (dots && (t.p == t.e || *t.p++ != '.')) return -1;
+    if (t.p != t.e || h < 1u || h > 12u) return -1;
+    return (int)((h % 12u + (pm ? 12u : 0u)) * 60u + m);
+}
+
+/* One destination into s; 0 when any of it is broken. */
+static int read_destination(nav_rgd *s, pb dest)
+{
+    unsigned tag, v = 0u;
+    pb dist, sub;
+    while (dest.p < dest.e) {
+        if (!pb_field(&dest, &tag, &v, &dist)) return 0;
+        if (tag == FIELD_NUM(3u)) {
+            s->rem_present = v <= 1000000u;
+            s->rem_sec = s->rem_present ? v : 0u;
+        } else if (tag == FIELD_SUB(2u)) {
+            int min = arrival_minutes(dist);
+            s->arrive_present = min >= 0;
+            s->arrive_min = min >= 0 ? (unsigned)min : 0u;
+        } else if (tag == FIELD_SUB(1u)) {
+            while (dist.p < dist.e) {
+                if (!pb_field(&dist, &tag, &v, &sub)) return 0;
+                if (tag != FIELD_NUM(1u)) continue;
+                s->dest_present = v <= 20000000u;
+                s->dest_m = s->dest_present ? v : 0u;
+            }
+        }
+    }
+    return 1;
+}
+
+/*
+ * The first destination is the next one (a stopover comes before the end of
+ * the route). Each message stands for itself: a value it lacks, or gives as
+ * -1 (unknown), or that is broken, is not shown, rather than an old one from
+ * another app.
+ */
+static void feed_trip(nav_rgd *s, pb m)
+{
+    unsigned tag, v;
+    pb dest;
+    drop_trip(s);
+    while (m.p < m.e && pb_field(&m, &tag, &v, &dest)) {
+        if (tag != FIELD_SUB(2u)) continue;
+        if (!read_destination(s, dest)) drop_trip(s);
+        return;
+    }
+}
 int nav_rgd_feed(nav_rgd *s, const unsigned char *m, unsigned n)
 {
     nav_rgd before;
@@ -302,13 +443,18 @@ int nav_rgd_feed(nav_rgd *s, const unsigned char *m, unsigned n)
     pb body;
     if (m == NULL || n < 2u) return -1;
     id = ((unsigned)m[0] << 8) | m[1];
-    if (id != 0x8003u && id != 0x8004u && id != 0x8005u) return -1;
+    if (id != 0x8003u && id != 0x8004u && id != 0x8005u && id != 0x8007u) return -1;
     body.p = m + 2;
     body.e = m + n;
     before = *s;
+    g_broken = 0;
     if (id == 0x8003u) feed_status(s, body);
     else if (id == 0x8004u) feed_turn(s, body);
-    else if (s->active) feed_distance(s, body);   /* a countdown with no route means nothing */
+    else if (s->active) {                         /* a countdown with no route means nothing */
+        if (id == 0x8005u) feed_distance(s, body);
+        else feed_trip(s, body);
+    }
+    if (g_broken) *s = before;
     s->seq = before.seq;
     if (memcmp(&before, s, sizeof before) == 0) return 0;
     ++s->seq;
@@ -322,7 +468,7 @@ unsigned nav_rgd_format(const nav_rgd *s, char *buf, unsigned cap)
     int n;
     unsigned len = 0u;
 #define PUT(...) do { \
-        n = snprintf(buf + len, len < cap ? cap - len : 0u, __VA_ARGS__); \
+        n = snprintf(len < cap ? buf + len : NULL, len < cap ? cap - len : 0u, __VA_ARGS__); \
         if (n > 0) len += (unsigned)n; \
     } while (0)
     int mt = s->maneuver_type;
@@ -339,6 +485,9 @@ unsigned nav_rgd_format(const nav_rgd *s, char *buf, unsigned cap)
         if (s->dist_present) PUT("dist_m=%u\n", s->dist_m);
         PUT("dist_present=%d\n", s->dist_present);
         if (s->road[0] != '\0') PUT("turn_road=%s\n", s->road);
+        if (s->dest_present) PUT("dest_dist_m=%u\ndest_dist_present=1\n", s->dest_m);
+        if (s->rem_present) PUT("rem_sec=%u\nrem_present=1\n", s->rem_sec);
+        if (s->arrive_present) PUT("arrive_min=%u\narrive_present=1\n", s->arrive_min);
     }
     PUT("end=%u\n", s->seq);   /* last: the reader's check that it read the whole file */
 #undef PUT

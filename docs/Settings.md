@@ -911,7 +911,10 @@ coffee-coco (#170), car-tested on one RS7.
 <summary><code>GAL_NAV_RGD_STATE</code>, <code>CLUSTERMAP_RGD_PATH</code>, <code>CLUSTERMAP_RGD_SIDESTREETS</code>: Android Auto turn arrows on the HUD (shipped: off)</summary>
 
 `GAL_NAV_RGD_STATE=1` shows the phone's next turn on the factory HUD and in
-the cockpit, with the distance and the bar counting down (#215). Install
+the cockpit, with the distance and the bar counting down (#215). With
+`GAL_DUALSCREEN_AAP_MINOR=6` the cockpit also shows the distance to the
+destination, and the arrival time on its navigation tab. End a route in the
+car's own navigation first, or both write to the display. Install
 again and reboot. The other two are for testing when asked: `_PATH=direct`
 writes to the HUD directly, `_SIDESTREETS=0` leaves out the side streets.
 
