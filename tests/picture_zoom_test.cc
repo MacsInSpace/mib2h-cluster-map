@@ -150,6 +150,47 @@ int main() {
     check("and goes out from there", zoom_poll() && g_zoomLevel == 0);
     zoom_stop();
 
+    /* by speed: level 5 up to 50 km/h, the whole picture from 110 on */
+    uint64_t at = 1;
+    #define DRIVE(kmh, s) do { for (int i_ = 0; i_ < (s) * 10; ++i_, at += 100000) zoom_speed(kmh, at); } while (0)
+    zoom_start();
+    DRIVE(130, 10);
+    check("speed: nothing without the setting", g_zoomLevel == 5);
+    zoom_stop();
+    const char* badSpeed[] = {"", "x", "50", "110,50", "50,50", "-1,50", "50,301"};
+    for (size_t i = 0; i < sizeof badSpeed / sizeof *badSpeed; ++i)
+        zoom_conf_key("CLUSTERMAP_CARPLAY_PICTURE_ZOOM_SPEED", badSpeed[i]);
+    check("speed: bad values ignored", g_zoomTo == 0);
+    zoom_conf_key("CLUSTERMAP_CARPLAY_PICTURE_ZOOM_SPEED", "50,110");
+    check("speed: not while the port is closed", !zoom_speed(130, at));
+    zoom_start();
+    DRIVE(0, 5);
+    DRIVE(50, 5);
+    check("speed: in town, the start level", g_zoomLevel == 5);
+    DRIVE(130, 1);
+    check("speed: one level a second", g_zoomLevel == 4);
+    DRIVE(130, 9);
+    check("speed: on the motorway, the whole picture", g_zoomLevel == 0);
+    DRIVE(-1, 5);
+    check("speed: unknown, it stays", g_zoomLevel == 0);
+    DRIVE(80, 9);
+    int mid = g_zoomLevel, moves = 0;
+    for (int i = 0; i < 200; ++i, at += 1000000) moves += zoom_speed(i % 2 ? 79 : 81, at);
+    check("speed: in between, and steady there", (mid == 2 || mid == 3) && moves == 0);
+    DRIVE(50, 9);
+    roll(-2);
+    check("speed: the roller moves it", zoom_poll() && g_zoomLevel == 7);
+    DRIVE(130, 9);
+    check("speed: and stays as an offset", g_zoomLevel == 2);
+    roll(9);
+    zoom_poll();
+    DRIVE(0, 9);
+    check("speed: back from the roller's end", g_zoomLevel == 5);
+    zoom_stop();
+    zoom_start();
+    check("speed: a new start forgets the roller", g_zoomLevel == 5 && g_zoomOffset == 0);
+    zoom_stop();
+
     printf(fails ? "PICTURE_ZOOM_FAILED %d\n" : "PICTURE_ZOOM_OK\n", fails);
     return fails != 0;
 }

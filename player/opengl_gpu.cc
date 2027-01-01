@@ -1645,6 +1645,18 @@ static void check_program(GLuint prog, const char* name) {
 #include "picture.h"
 #include "zoom.h"
 
+/* Roller steps and the car's speed; true when the picture has to be drawn
+ * again. The speed is the badge's (CLUSTERMAP_SPEED_BADGE=1). */
+static bool zoom_step() {
+    bool moved = zoom_poll();
+    if (!zoom_by_speed()) return moved;
+    uint64_t now = now_us();
+    badge_read(now);
+    if (!g_badgeHave || g_badgeSpeed < 0) return moved;
+    int kmh = g_badgeUnit == 2 ? g_badgeSpeed * 1609 / 1000 : g_badgeSpeed;
+    return zoom_speed(kmh, now) || moved;
+}
+
 void InitGL() {
     GLuint vs = glCreateShader(GL_VERTEX_SHADER);
     glShaderSource(vs, 1, &vertexShaderSource, NULL);
@@ -3199,7 +3211,7 @@ int main(int argc, char* argv[]) {
 
     while (g_running) {
         pthread_mutex_lock(&g_frameMutex);
-        bool zoomed = zoom_poll();
+        bool zoomed = zoom_step();
         while (!g_newFrameReady && !zoomed && g_running) {
             /*
              * The decoder signals every frame, and shutdown broadcasts, so
@@ -3207,7 +3219,7 @@ int main(int argc, char* argv[]) {
              * bounds a wakeup lost to the signal handler; nothing is drawn
              * without a frame (the cluster is not showing this window before
              * the first keyframe anyway). With the picture zoom on it also
-             * looks for roller steps, and draws the last picture again.
+             * looks for roller steps and the speed, and draws the last picture again.
              */
             struct timespec ts;
             clock_gettime(CLOCK_REALTIME, &ts);
@@ -3218,7 +3230,7 @@ int main(int argc, char* argv[]) {
                 ts.tv_sec += 1;
             }
             pthread_cond_timedwait(&g_frameCond, &g_frameMutex, &ts);
-            zoomed = zoom_poll();
+            zoomed = zoom_step();
         }
         if (!g_running) {
             pthread_mutex_unlock(&g_frameMutex);

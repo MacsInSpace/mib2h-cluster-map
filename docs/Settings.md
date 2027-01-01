@@ -913,7 +913,18 @@ it starts at, so that the roller can zoom out too. The iPhone has to send a
 wider picture for that, with `CLUSTERMAP_CARPLAY_FRAME_SCALE` (install again):
 `3` with `130`, or `5` with `160`, start about where the map is without both,
 and the roller goes out to all of the wider picture. A larger picture costs
-decoding time; if the map stutters, use the smaller pair.
+decoding time: on a Skoda `P4526` (1010×376) `160` ran up to 4 to 6 s behind
+and `130` a little. If the map lags, use the smaller pair, or neither.
+
+`CLUSTERMAP_CARPLAY_PICTURE_ZOOM_SPEED` (shipped: off), for example `50,110`,
+zooms out by itself as the car goes faster, in km/h: `_START`'s level up to
+the first speed, the whole picture from the second on, in between one level at
+a time. The roller still works and moves it from there. It reaches no further
+than the iPhone's picture: about 1.3 times more map with `130` and `3`, 1.6
+with `160` and `5`. It needs `_START` above 0 and
+`CLUSTERMAP_SPEED_BADGE=1`, because the speed is the speed badge's: only on
+the cars listed there, so not on VW, Skoda or SEAT. Without a speed the zoom
+stays as it is. Not car-tested yet.
 
 `CLUSTERMAP_CARPLAY_PICTURE_ZOOM_KEEP` (shipped: none) lists up to 4 areas that
 are not zoomed, for the turn and arrival cards: `left,top,width,height` in

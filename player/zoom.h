@@ -9,6 +9,11 @@
  * CLUSTERMAP_CARPLAY_PICTURE_ZOOM_START=<0-8> is the level it starts at, so
  * the roller can go out from there.
  *
+ * CLUSTERMAP_CARPLAY_PICTURE_ZOOM_SPEED=<from>,<to> (km/h): from _START's
+ * level at the first speed out to the whole picture at the second, by itself.
+ * The speed is the speed badge's (player/badge.h). A roller step moves the
+ * level from there and stays as an offset.
+ *
  * The roller's steps come from the CarPlay hook (libaltscreen111_gen2.c,
  * gen2_process_wheel_zoom): while ZOOM_MARKER exists it hands each "MZ01"
  * datagram on to ZOOM_PORT instead of asking the iPhone to zoom, so an app
@@ -38,6 +43,10 @@ static int g_zoomStart = 0;               /* _START, the level at the first pict
 static int g_zoomKeep[ZOOM_KEEP_MAX][4];  /* _KEEP: x, y, width, height, percent */
 static int g_zoomKeeps = 0;
 static int g_zoomLevel = 0;               /* 0 = the whole picture */
+static int g_zoomFrom = 0, g_zoomTo = 0;  /* _SPEED, km/h; g_zoomTo 0 = off */
+static int g_zoomAuto = 0;                /* the level the speed asks for */
+static int g_zoomOffset = 0;              /* what the roller added to it */
+static uint64_t g_zoomAutoUs = 0;         /* its last step */
 static int g_zoomSock = -1;
 
 /* All areas or none: a line with a bad one is ignored. */
@@ -70,6 +79,12 @@ static bool zoom_conf_key(const char* key, const char* val) {
     } else if (strcmp(key, "CLUSTERMAP_CARPLAY_PICTURE_ZOOM_START") == 0) {
         int l;
         if (sscanf(val, "%d", &l) == 1 && l >= 0 && l <= ZOOM_MAX_LEVEL) g_zoomStart = l;
+    } else if (strcmp(key, "CLUSTERMAP_CARPLAY_PICTURE_ZOOM_SPEED") == 0) {
+        int from, to;
+        if (sscanf(val, "%d,%d", &from, &to) == 2 && from >= 0 && from < to && to <= 300) {
+            g_zoomFrom = from;
+            g_zoomTo = to;
+        }
     } else if (strcmp(key, "CLUSTERMAP_CARPLAY_PICTURE_ZOOM_KEEP") == 0) {
         zoom_keep_conf(val);
     } else {
@@ -101,9 +116,14 @@ static void zoom_start() {
         if (m >= 0) {
             close(m);
             g_zoomSock = s;
-            g_zoomLevel = g_zoomStart;
+            g_zoomLevel = g_zoomAuto = g_zoomStart;
+            g_zoomOffset = 0;
+            g_zoomAutoUs = 0;
             LOG("picture zoom: on, the roller enlarges the picture around %d,%d %%, from level %d of %d, %d areas kept",
                 g_zoomX, g_zoomY, g_zoomLevel, ZOOM_MAX_LEVEL, g_zoomKeeps);
+            if (g_zoomTo > 0)
+                LOG("picture zoom: by speed, %d to %d km/h%s", g_zoomFrom, g_zoomTo,
+                    g_zoomStart > 0 ? "" : ", but no start level to zoom out from");
             return;
         }
     }
@@ -130,7 +150,32 @@ static bool zoom_poll() {
         if (g_zoomLevel > ZOOM_MAX_LEVEL) g_zoomLevel = ZOOM_MAX_LEVEL;
     }
     if (g_zoomLevel == before) return false;
+    g_zoomOffset = g_zoomLevel - g_zoomAuto;
     LOG("picture zoom: level %d of %d", g_zoomLevel, ZOOM_MAX_LEVEL);
+    return true;
+}
+
+static bool zoom_by_speed() { return g_zoomSock >= 0 && g_zoomTo > 0 && g_zoomStart > 0; }
+
+/* The car's speed now; true when the zoom changed. One level a second at the
+ * most, and only once the speed is clearly past the middle between two
+ * levels, so that a steady speed there doesn't flip it. */
+static bool zoom_speed(int kmh, uint64_t nowUs) {
+    if (!zoom_by_speed() || kmh < 0) return false;
+    float want = (float)g_zoomStart * (float)(g_zoomTo - kmh) / (float)(g_zoomTo - g_zoomFrom);
+    if (want < 0.0f) want = 0.0f;
+    if (want > (float)g_zoomStart) want = (float)g_zoomStart;
+    if (fabsf(want - (float)g_zoomAuto) < 0.7f) return false;
+    if (g_zoomAutoUs != 0 && nowUs - g_zoomAutoUs < 1000000ULL) return false;
+    g_zoomAutoUs = nowUs;
+    g_zoomAuto += want < (float)g_zoomAuto ? -1 : 1;
+    int level = g_zoomAuto + g_zoomOffset;
+    if (level < 0) level = 0;
+    if (level > ZOOM_MAX_LEVEL) level = ZOOM_MAX_LEVEL;
+    if (level == g_zoomLevel) return false;
+    g_zoomLevel = level;
+    static int s_logged = 0;              /* a long drive has many */
+    if (s_logged++ < 50) LOG("picture zoom: level %d of %d at %d km/h", level, ZOOM_MAX_LEVEL, kmh);
     return true;
 }
 
