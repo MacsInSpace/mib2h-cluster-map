@@ -945,7 +945,8 @@ untested.
 
 While CarPlay or Android Auto plays: `_TAB` puts the title in the orange
 Media tab, `_ROWS` drops "Track:", "Artist:" and "Album:", `_HEADER` hides
-the "Apple CarPlay" line. `auto` is on for `K3663`; `0` is stock.
+the "Apple CarPlay" line. `auto` is on for `K3663`; `0` is stock. With Android
+Auto `_TAB` is car-tested on one A6 C7.5; `_ROWS` and `_HEADER` are not.
 
 </details>
 
