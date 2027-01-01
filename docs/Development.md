@@ -381,6 +381,12 @@ sources, the checks, the green menu) changed since they last passed
 (`build/java-tests.ok`); `FORCE_TESTS=1 ./build_local.sh` runs them anyway.
 `quick` never runs them: build in full before committing.
 
+## Following the map's day or night look
+
+Something drawn over the map, or a cursor, that has to look right on a light
+and on a dark map: [DayNight.md](DayNight.md). There is one check for all of
+them; register with it instead of measuring again.
+
 ## Testing on a car
 
 Reading an owner's `gal_dualscreen.log`: [Logs.md](Logs.md) lists every `event=` line, what it

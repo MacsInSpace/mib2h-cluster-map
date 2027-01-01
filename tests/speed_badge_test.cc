@@ -41,12 +41,8 @@ static void glUniform1i(GLint, int) {}
 static void glUseProgram(GLuint) {}
 #define GL_RGBA 0x1908
 #define GL_UNSIGNED_BYTE 0x1401
-/* The map under the badge, as the test sets it: grey of this brightness. */
+/* The phone's picture, as the test sets it: grey of this brightness. */
 static int g_mapLuma = 30;
-static void glReadPixels(int, int, int, int, int, int, void* out) {
-    unsigned char* p = (unsigned char*)out;
-    p[0] = p[1] = p[2] = (unsigned char)g_mapLuma; p[3] = 255;
-}
 
 #define LOG(...) (printf("      log: " __VA_ARGS__), printf("\n"))
 #define LOGE LOG
@@ -72,6 +68,7 @@ static GLuint splash_texture(int w, int h, const unsigned char* px) {
 
 static bool g_badgeOn = true;
 #define BADGE_CONF_FILE "gal_dualscreen.conf"   /* the installed settings, in the test's folder */
+#include "../player/picture.h"
 #include "../player/badge.h"
 
 static int fails;
@@ -93,7 +90,10 @@ static void state(const char* line) {
 static uint64_t g_now = 1000000000ULL;
 /* One frame of the 800x298 cockpit, a read's worth of time later. */
 static void frame() {
+    static unsigned char y[64 * 32];
     g_now += BADGE_READ_US;
+    memset(y, g_mapLuma, sizeof y);
+    picture_note(y, 64, 32, g_now);
     badge_draw(800, 298, g_now);
 }
 
@@ -256,7 +256,7 @@ int main() {
     check("a top gap past the window: inside it", g_badgeWhere[3], 298 - 44);
     g_badgeLeft = g_badgeTop = -1;
 
-    /* The look follows the map under the badge, not the car's design. */
+    /* The look follows the phone's picture (picture.h), not the car's design. */
     state("57 1 50 1\n");
     g_mapLuma = 30;
     frame(); frame();
@@ -265,13 +265,13 @@ int main() {
     g_mapLuma = 200;
     frame(); frame();
     check("a light map: dark grey", count_colour(0x282828) > 0, 1);
-    check("a light map, whatever the car says (night 1)", g_badgeLight, 1);
-    g_mapLuma = 130;
+    check("a light map, whatever the car says (night 1)", g_badgeShown.light, 1);
+    g_mapLuma = 110;
     frame(); frame();
-    check("in between (130): stays light", g_badgeLight, 1);
+    check("in between (110): stays light", g_badgeShown.light, 1);
     g_mapLuma = 100;
     frame(); frame();
-    check("dark again below 110: white", count_colour(0xFFFFFF) > 0, 1);
+    check("dark again at 100: white", count_colour(0xFFFFFF) > 0, 1);
     g_mapLuma = 30;
 
     unlink(BADGE_STATE);
