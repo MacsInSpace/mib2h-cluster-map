@@ -4,9 +4,10 @@
 ~If this saves you a dealer visit, a [coffee](https://buymeacoffee.com/macsinspace) helps pay for the AI tokens that build it.~<br>
 
 **Due to overwhelming support and collaboration [donations](https://buymeacoffee.com/macsinspace) will go to a charity of the various developers choice anually.**<br>
-For '27 will be the [Royal Childrens Hospital Good Friday Appeal](https://www.goodfridayappeal.com.au/) in my home town of Melbourne. <br>
-The "Buy me a coffee" screen shot and donation receipt will be shared for transparency.
-
+For the start of '27 will be the [Royal Childrens Hospital Good Friday Appeal](https://www.goodfridayappeal.com.au/) in my home town of Melbourne. <br>
+The "Buy me a coffee" screen shot and donation receipt will be shared for transparency.<br><br>
+Charity ideas on the list coming up:<br>
+[Movember](https://movember.com/) - Mens mental health<br>
 
 Puts your phone's map on the digital cluster of Volkswagen-group cars with a
 Harman MIB2 / MIB2.5 High head unit ("Discover Pro").
