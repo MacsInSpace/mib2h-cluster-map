@@ -1,7 +1,12 @@
 # MIB Cluster Map
 
-[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/macsinspace)
-If this saves you a dealer visit, a [coffee](https://buymeacoffee.com/macsinspace) helps pay for the AI tokens that build it.
+[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/macsinspace)<br>
+~If this saves you a dealer visit, a [coffee](https://buymeacoffee.com/macsinspace) helps pay for the AI tokens that build it.~<br>
+
+**Due to overwhelming support and collaboration [donations](https://buymeacoffee.com/macsinspace) will go to a charity of the various developers choice anually.**<br>
+For '27 will be the [Royal Childrens Hospital Good Friday Appeal](https://www.goodfridayappeal.com.au/) in my home town of Melbourne. <br>
+The "Buy me a coffee" screen shot and donation receipt will be shared for transparency.
+
 
 Puts your phone's map on the digital cluster of Volkswagen-group cars with a
 Harman MIB2 / MIB2.5 High head unit ("Discover Pro").
