@@ -704,12 +704,12 @@ keyValue
 
 keyValue
     value   String sys 0x00000000 0
-    label   "Swipe moves it, tap clicks. Reboot after ON or OFF; speed counts at once."
+    label   "Swipe moves it, tap clicks. ON: install again, then reboot. OFF: reboot."
     poll    0
 
 script
     value   sys 1 0x0100 "/fs/sda0/ClusterMap/GEM/aa_touch_cursor_on.sh"
-    label   "1. Cursor ON (then reboot)"
+    label   "1. Cursor ON (install, reboot)"
 
 script
     value   sys 1 0x0100 "/fs/sda0/ClusterMap/GEM/aa_touch_cursor_off.sh"

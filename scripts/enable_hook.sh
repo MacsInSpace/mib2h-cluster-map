@@ -1053,6 +1053,10 @@ auto_setting CLUSTERMAP_MEDIA_TEXT_TAB k3663keys 1
 auto_setting CLUSTERMAP_MEDIA_TEXT_ROWS k3663keys 1
 auto_setting CLUSTERMAP_MEDIA_TEXT_HEADER k3663keys 1
 auto_setting CLUSTERMAP_TEL_KEY k3663keys smartphone
+# The touchpad cursor, in Android Auto and in CarPlay (#334, #369). Resolved
+# before OWN_FEATURES below reads the settings, which adds its jar.
+auto_setting CLUSTERMAP_AA_TOUCH_CURSOR touchcursor 1
+auto_setting CLUSTERMAP_CP_TOUCH_CURSOR cptouchcursor 1
 if [ -n "$AUTO_ON" ]; then
     echo "On by default on $TRAIN (tested there; set the line to 0 on the card, or use the green menu, to turn one off):$AUTO_ON"
 fi
@@ -2312,9 +2316,12 @@ fi
 # (OWN_JAVA_LSD_SIZES), the ones with the stock class: A6/A7 C7.5 K3663
 # (MU1425, car-tested), A6 C7.5 P3634 (MU0910), US AU57x K3341, CN AU57x
 # K1006, AUG22 K3346 and P3241, AU62x K3331, AU276 P5088, AU37x P5089, AU43x
-# P5098. VW, SEAT, Skoda and the older Audi firmwares have no such class;
+# P5098. By the firmware index only (sizes, and every stock class the jars
+# use has the members they need, as on a tested train), no car yet: US AU57x
+# K3324, AU37x P4203, and US P4219, P5107 and K5512.
+# VW, SEAT, Skoda and the older Audi firmwares have no such class;
 # any other build is skipped and the install says why.
-OWN_JAVA_LSD_SIZES="44688282 44686159 44051746 58131096 58138568 60618295 60645336 60653771 43229093 58125000"
+OWN_JAVA_LSD_SIZES="44688282 44686159 44051746 58131096 58138568 60618295 60645336 60653771 43229093 58125000 44047905 60118566 60117693 60653999 60678349"
 OWN_FEATURES="speed:CLUSTERMAP_SPEED_BADGE:ClusterMapSpeed.jar touch:CLUSTERMAP_AA_TOUCH_CURSOR+CLUSTERMAP_CP_TOUCH_CURSOR+CLUSTERMAP_AA_INPUT_LOG:ClusterMapAaTouch.jar softkeys:CLUSTERMAP_SOFTKEY_DPAD:ClusterMapSoftkeys.jar bapzoom:CLUSTERMAP_CARPLAY_WHEEL_ZOOM:ClusterMapBapZoom.jar"
 OWN_LSD=`file_size /ifs/lsd.jxe`
 OWN_FITS=0
