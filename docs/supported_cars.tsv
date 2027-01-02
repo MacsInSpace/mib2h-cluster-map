@@ -60,7 +60,7 @@ Audi	MHI2_US_AU62x_P5125	Q7 (US)	expected	-
 Audi	MHI2_US_AU62x_P5181	Q7 (US)	expected	-	
 Audi	MHI2_ER_AU57x_K3663	A6, A7, RS7 C7.5	-	works	#68, #140, #147
 Audi	MHI2_ER_AU57x_P3634	A6 C7.5	-	works	#158, #204, #230
-Audi	MHI2_ER_AU57x_P3236	A6, A7 C7.5	-	unknown	#127
+Audi	MHI2_ER_AU57x_P3236	A6, A7 C7.5	-	-	#127, #391
 Audi	MHI2_US_AU57x_K3341	A7 C7.5 (US)	-	-	
 Audi	MHI2_US_AU57x_P3327	A6, A7 C7.5 (US)	-	-	#168
 Audi	MHI2_US_AU57x_P3237	A6, A7 C7.5 (US)	-	-	#176
