@@ -246,3 +246,33 @@ carplay_switch()
     esac
     return 0
 }
+
+# What the player draws over the map (speed badge, route tile, car data) needs
+# the hardware decoder to decode into memory (GAL_PLAYER_NVSS_DIRECT=0). The
+# one whose ON changes that leaves <its name>_direct.mark on the unit; its OFF
+# (direct_free <its name>) hands the mark to another that is still on, or, the
+# last one, has the decoder draw straight to the cockpit again.
+direct_free()
+{
+    MARK_NAME=$1
+    MARK_FILE=/mnt/app/eso/lib/gal_dualscreen/${MARK_NAME:?}_direct.mark
+    [ -f "$MARK_FILE" ] || return 0
+    for p in speed_badge:CLUSTERMAP_SPEED_BADGE route_tile:CLUSTERMAP_ROUTE_TILE car_data:CLUSTERMAP_CAR_DATA; do
+        n=${p%%:*}
+        [ "$n" = "$MARK_NAME" ] && continue
+        if grep -q "^[ 	]*${p#*:}[ 	]*=[ 	]*1" /mnt/app/eso/lib/gal_dualscreen/gal_dualscreen.conf 2>/dev/null; then
+            mount -uw /mnt/app 2>/dev/null
+            mv -f "$MARK_FILE" /mnt/app/eso/lib/gal_dualscreen/${n}_direct.mark
+            mount -ur /mnt/app 2>/dev/null
+            return 0
+        fi
+    done
+    sh "$PKG/scripts/menu_switch.sh" GAL_PLAYER_NVSS_DIRECT 1 phone "Hardware decoder: draws straight to the cockpit again"
+    case $? in
+        0|3)
+            mount -uw /mnt/app 2>/dev/null
+            rm -f /mnt/app/eso/lib/gal_dualscreen/${MARK_NAME:?}_direct.mark
+            mount -ur /mnt/app 2>/dev/null ;;
+    esac
+    return 0
+}

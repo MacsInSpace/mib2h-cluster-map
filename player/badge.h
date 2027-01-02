@@ -5,8 +5,8 @@
  * cockpit: below), the number with the unit ("km/h" or "mph") small under
  * it, in one of two types (CLUSTERMAP_SPEED_BADGE_STYLE):
  *   1  the text alone, no background: on a dark map white with a soft dark
- *      shadow, on a light one dark grey with a soft light glow. The map's
- *      own brightness under the badge decides (badge_map_luma), not the
+ *      shadow, on a light one dark grey with a soft light glow. The
+ *      picture's own brightness decides (player/picture.h), not the
  *      car's day or night design: the phone picks its map's look itself;
  *   2  a white circle with the text in black, like a traffic sign.
  * Over the speed limit by more than CLUSTERMAP_SPEED_BADGE_OVER the text
@@ -105,6 +105,8 @@ static const BadgePlace kBadgePlaces[] = {
     { 800, 298, 44, 155, 5 },
 };
 
+static PictureListener g_badgeListener("speed badge", &g_badgeOn);   /* day or night: picture.h */
+
 /* What the texture was made for. */
 struct BadgeShown { int speed, unit, size, style; bool over, light; };
 static BadgeShown g_badgeShown = { -2, 0, 0, 0, false, false };
@@ -112,13 +114,6 @@ static BadgeShown g_badgeShown = { -2, 0, 0, 0, false, false };
 static bool g_badgeHave = false;          /* a fresh value is known */
 static int g_badgeSpeed = 0, g_badgeUnit = 1, g_badgeLimit = 0;
 static uint64_t g_badgeReadUs = 0;
-/* The map under the badge: light above BADGE_LIGHT_LUMA, dark again below
- * BADGE_DARK_LUMA (0-255), read every BADGE_SAMPLE_US. */
-#define BADGE_LIGHT_LUMA 150
-#define BADGE_DARK_LUMA 110
-#define BADGE_SAMPLE_US 500000ULL
-static bool g_badgeLight = false;
-static uint64_t g_badgeSampledUs = 0;
 
 /* The stroke font: each glyph in a box 1.0 high, y down, with its own
  * width; the lowercase x-height starts at 0.38, a descender goes to 1.25.
@@ -446,28 +441,29 @@ static bool badge_conf_key(const char* key, const char* val) {
  * out goes back to its default) and the badge drawn anew. Only that file, the
  * one the menu writes: this runs in the drawing loop, also with the badge off,
  * and a slow SD card must not hold up the picture. The decoder's own settings
- * still count from the next phone connection. */
+ * still count from the next phone connection. True when they
+ * were read again: the route tile (player/route_tile.h) then reads its own. */
 #define BADGE_CONF_US 2000000ULL
 #ifndef BADGE_CONF_FILE
 #define BADGE_CONF_FILE "/eso/lib/gal_dualscreen/gal_dualscreen.conf"
 #endif
 static uint64_t g_badgeConfAtUs = 0, g_badgeConfSig = 0;
 
-static void badge_conf_reload(uint64_t nowUs) {
+static bool badge_conf_reload(uint64_t nowUs) {
     if (g_badgeConfAtUs && nowUs - g_badgeConfAtUs < BADGE_CONF_US)
-        return;
+        return false;
     g_badgeConfAtUs = nowUs;
     struct stat st;
     if (stat(BADGE_CONF_FILE, &st) != 0)
-        return;                                       /* just being replaced: the next look */
+        return false;                                 /* just being replaced: the next look */
     uint64_t sig = (uint64_t)st.st_mtime * 1000003ULL + (uint64_t)st.st_size;
     if (g_badgeConfSig == 0 || sig == g_badgeConfSig) {
         g_badgeConfSig = sig;                         /* the first look: as read at start */
-        return;
+        return false;
     }
     FILE* f = fopen(BADGE_CONF_FILE, "r");
     if (!f)
-        return;
+        return false;
     g_badgeConfSig = sig;
     g_badgeOn = false; g_badgeStyle = BADGE_TEXT; g_badgeSize = 0;
     g_badgeLeft = g_badgeRight = g_badgeTop = g_badgeBottom = -1;
@@ -492,26 +488,7 @@ static void badge_conf_reload(uint64_t nowUs) {
     g_badgeWhere[0] = -1;
     LOG("speed badge: settings read again: %s, %s, red %s (over +%d)", g_badgeOn ? "on" : "off",
         g_badgeStyle == BADGE_CIRCLE ? "circle" : "text", g_badgeRed ? "on" : "off", g_badgeOver);
-}
-
-/* How bright the map is where the badge goes (0-255): the middle of a 3 x 3
- * grid of points in its box, read before the badge is drawn, so a road or a
- * label under one point does not decide it. */
-static int badge_map_luma(int winW, int winH, int x, int y, int w, int h) {
-    int v[9], n = 0;
-    for (int j = 1; j <= 3; ++j) {
-        for (int i = 1; i <= 3; ++i) {
-            int px = x + w * i / 4, py = y + h * j / 4;
-            if (px < 0 || px >= winW || py < 0 || py >= winH) continue;
-            unsigned char p[4] = { 0, 0, 0, 0 };
-            glReadPixels(px, winH - 1 - py, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, p);
-            v[n++] = (p[0] * 299 + p[1] * 587 + p[2] * 114) / 1000;
-        }
-    }
-    if (n == 0) return -1;
-    for (int i = 1; i < n; ++i)
-        for (int k = i; k > 0 && v[k - 1] > v[k]; --k) { int t = v[k]; v[k] = v[k - 1]; v[k - 1] = t; }
-    return v[n / 2];
+    return true;
 }
 
 /* Render loop, after the video and the splash, before the swap. */
@@ -557,22 +534,13 @@ static void badge_draw(int winW, int winH, uint64_t nowUs) {
     if (y < 0) y = 0;
     top = y;
 
-    if (g_badgeSampledUs == 0 || nowUs - g_badgeSampledUs >= BADGE_SAMPLE_US) {
-        g_badgeSampledUs = nowUs;
-        int luma = badge_map_luma(winW, winH, x, top, width, size);
-        bool light = luma < 0 ? g_badgeLight
-                   : g_badgeLight ? luma > BADGE_DARK_LUMA : luma > BADGE_LIGHT_LUMA;
-        if (light != g_badgeLight)
-            LOG("speed badge: %s map under it (brightness %d)", light ? "light" : "dark", luma);
-        g_badgeLight = light;
-    }
-
+    const bool light = picture_day();
     bool over = g_badgeRed && g_badgeLimit > 0 && g_badgeSpeed > g_badgeLimit + g_badgeOver;
     if (!g_badgeTex || g_badgeShown.speed != g_badgeSpeed || g_badgeShown.unit != g_badgeUnit ||
         g_badgeShown.size != size || g_badgeShown.over != over || g_badgeShown.style != g_badgeStyle ||
-        g_badgeShown.light != g_badgeLight) {
+        g_badgeShown.light != light) {
         if (!overlay_program() ||
-            !badge_render(width, size, g_badgeSpeed, g_badgeUnit, over, g_badgeStyle, g_badgeLight)) {
+            !badge_render(width, size, g_badgeSpeed, g_badgeUnit, over, g_badgeStyle, light)) {
             LOGE("speed badge: could not be drawn; off");
             g_badgeFailed = true;
             return;
@@ -585,7 +553,7 @@ static void badge_draw(int winW, int winH, uint64_t nowUs) {
         g_badgeShown.size = size;
         g_badgeShown.over = over;
         g_badgeShown.style = g_badgeStyle;
-        g_badgeShown.light = g_badgeLight;
+        g_badgeShown.light = light;
     }
     if (g_badgeWhere[0] != winW || g_badgeWhere[1] != winH || g_badgeWhere[2] != x || g_badgeWhere[3] != top ||
         g_badgeWhere[4] != size || g_badgeWhere[5] != g_badgeStyle) {

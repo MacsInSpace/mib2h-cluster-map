@@ -924,6 +924,115 @@ if [ -f "$PRELOAD_WRITE_DIR/hd_step" ]; then
         echo "HD recovery: the saved smaller frame was cleared; starting at the chosen frame again."
     fi
 fi
+# Car data (CLUSTERMAP_CAR_DATA=1, player/car_data.h) is drawn with OpenGL too.
+if grep -q '^CLUSTERMAP_CAR_DATA=1[ 	]*$' "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null &&
+   train_has "$PROFILES" "$TRAIN" hwdecode &&
+   ! grep -q '^GAL_PLAYER_NVSS_DIRECT=0[ 	]*$' "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null; then
+    echo "Car data: with the hardware decoder drawing straight to the cockpit it does not show; GAL_PLAYER_NVSS_DIRECT=0 (or the green menu's car data ON) has it decode into memory so it can be drawn."
+fi
+# Route tile (CLUSTERMAP_ROUTE_TILE=1, player/route_tile.h): the phone sends
+# the route's time, distance and arrival only from Android Auto 1.6, so the
+# settings copy claims 1.6 where the owner's
+# line is lower (the card's file is not changed). Only on the A6/A7 C7.5
+# (train_c75, scripts/lib_unit.sh), with full frame or without, and on a
+# "routesport" train (the A3 8V), in its Sport view only: elsewhere the
+# copy's line is turned to 0 and the version stays as written.
+# The version it was is kept in RT_MARK, for the tile's OFF in the green menu.
+RT_MARK="$PRELOAD_WRITE_DIR/route_tile_minor.mark"
+ROUTE_TILE=`sed -n 's/^CLUSTERMAP_ROUTE_TILE=\([01]\)[ 	]*$/\1/p' "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null | tail -1`
+if [ "$ROUTE_TILE" = 1 ]; then
+    if ! route_tile_train "$PROFILES" "$TRAIN"; then
+        if sed -e 's/^CLUSTERMAP_ROUTE_TILE=1[ 	]*$/CLUSTERMAP_ROUTE_TILE=0/' "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" \
+                > "$PRELOAD_WRITE_DIR/gal_dualscreen.conf.new" &&
+           mv "$PRELOAD_WRITE_DIR/gal_dualscreen.conf.new" "$PRELOAD_WRITE_DIR/gal_dualscreen.conf"; then
+            echo "Route tile: only on the Audi A6/A7 C7.5 and the A3 8V's Sport view for now, not on $TRAIN; turned off, and the protocol version is not changed."
+        else
+            rm -f "$PRELOAD_WRITE_DIR/gal_dualscreen.conf.new"
+            echo "WARNING: could not turn the route tile off on $TRAIN (it is only for the A6/A7 C7.5 and the A3 8V); the protocol version is not changed." >&2
+        fi
+    else
+        # The A3 8V: Google's card leaves the time out only in the Sport view,
+        # so the tile is for that view unless the owner chose one.
+        if ! train_c75 "$TRAIN" &&
+           ! grep -q '^[ 	]*CLUSTERMAP_ROUTE_TILE_VIEW[ 	]*=' "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null; then
+            if cp "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" "$PRELOAD_WRITE_DIR/gal_dualscreen.conf.new" &&
+               echo "CLUSTERMAP_ROUTE_TILE_VIEW=sport" >> "$PRELOAD_WRITE_DIR/gal_dualscreen.conf.new" &&
+               mv "$PRELOAD_WRITE_DIR/gal_dualscreen.conf.new" "$PRELOAD_WRITE_DIR/gal_dualscreen.conf"; then
+                echo "Route tile: in the Sport view only (CLUSTERMAP_ROUTE_TILE_VIEW=sport); it follows the views set by GAL_SECONDARY_SPORT_INSETS."
+            else
+                rm -f "$PRELOAD_WRITE_DIR/gal_dualscreen.conf.new"
+                echo "WARNING: could not set CLUSTERMAP_ROUTE_TILE_VIEW=sport; the tile shows in every view." >&2
+            fi
+        fi
+        if train_has "$PROFILES" "$TRAIN" hwdecode &&
+           ! grep -q '^GAL_PLAYER_NVSS_DIRECT=0[ 	]*$' "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null; then
+            echo "Route tile: with the hardware decoder drawing straight to the cockpit there is no tile; GAL_PLAYER_NVSS_DIRECT=0 (or the green menu's route tile ON) has it decode into memory so the tile can be drawn."
+        fi
+        RT_MINOR=`sed -n 's/^GAL_DUALSCREEN_AAP_MINOR=\([0-9]*\)[ 	]*$/\1/p' "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null | head -1`
+        if [ -n "$AAP_MINOR" ]; then
+            echo "Route tile: on; the protocol version is the --aap-minor given ($AAP_MINOR)."
+        elif [ -n "$RT_MINOR" ] && [ "$RT_MINOR" -ge 6 ]; then
+            echo "Route tile: on; Android Auto 1.$RT_MINOR as set."
+        elif sed -e '/^[ 	]*GAL_DUALSCREEN_AAP_MINOR[ 	]*=/d' "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" \
+                > "$PRELOAD_WRITE_DIR/gal_dualscreen.conf.new" &&
+             echo "GAL_DUALSCREEN_AAP_MINOR=6" >> "$PRELOAD_WRITE_DIR/gal_dualscreen.conf.new" &&
+             mv "$PRELOAD_WRITE_DIR/gal_dualscreen.conf.new" "$PRELOAD_WRITE_DIR/gal_dualscreen.conf"; then
+            echo "${RT_MINOR:-2}" > "$RT_MARK" 2>/dev/null ||
+                echo "WARNING: could not note the version before the route tile (1.${RT_MINOR:-2}); switching the tile off leaves 1.6 until the next install." >&2
+            echo "Route tile: on; the unit claims Android Auto 1.6 (was 1.${RT_MINOR:-2}), as the tile needs. Check the cockpit's own turn arrows and the HUD on the first route, and phone calls."
+        else
+            rm -f "$PRELOAD_WRITE_DIR/gal_dualscreen.conf.new"
+            echo "WARNING: could not set Android Auto 1.6 for the route tile; the tile gets no route data." >&2
+        fi
+        # The hook takes only GAL_ keys from the settings, so it cannot see
+        # CLUSTERMAP_ROUTE_TILE: GAL_NAV_ROUTE_STATE=1 makes it write the
+        # route file the tile reads.
+        if grep -q '^GAL_NAV_ROUTE_STATE=1[ 	]*$' "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null; then
+            :
+        elif sed -e '/^[ 	]*GAL_NAV_ROUTE_STATE[ 	]*=/d' "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" \
+                > "$PRELOAD_WRITE_DIR/gal_dualscreen.conf.new" &&
+             echo "GAL_NAV_ROUTE_STATE=1" >> "$PRELOAD_WRITE_DIR/gal_dualscreen.conf.new" &&
+             mv "$PRELOAD_WRITE_DIR/gal_dualscreen.conf.new" "$PRELOAD_WRITE_DIR/gal_dualscreen.conf"; then
+            echo "Route tile: the hook writes the route file (GAL_NAV_ROUTE_STATE=1)."
+        else
+            rm -f "$PRELOAD_WRITE_DIR/gal_dualscreen.conf.new"
+            echo "WARNING: could not set GAL_NAV_ROUTE_STATE=1 for the route tile; the tile gets no route data." >&2
+        fi
+    fi
+fi
+# Off (or turned off above) while the green menu's ON had saved 1.6 for the
+# next installs: the version from before the tile, unless this card's own file
+# asks for 1.6. Then the mark has done its work.
+if [ -f "$RT_MARK" ] && ! grep -q '^CLUSTERMAP_ROUTE_TILE=1[ 	]*$' "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null; then
+    RT_OLD=`sed -n '1p' "$RT_MARK" 2>/dev/null`
+    case "$RT_OLD" in [2-5]) ;; *) RT_OLD=5 ;; esac
+    RT_KEPT=0
+    for f in "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" "$OWNER_SAVED"; do
+        grep -q '^GAL_DUALSCREEN_AAP_MINOR=6[ 	]*$' "$f" 2>/dev/null || continue
+        if grep -q '^GAL_DUALSCREEN_AAP_MINOR=6' "$CARD_CONF" 2>/dev/null; then continue; fi
+        if sed -e "s/^GAL_DUALSCREEN_AAP_MINOR=6[ 	]*\$/GAL_DUALSCREEN_AAP_MINOR=$RT_OLD/" "$f" > "$f.new" && mv "$f.new" "$f"; then
+            if [ "$f" != "$OWNER_SAVED" ]; then echo "Route tile: off, so the unit claims Android Auto 1.$RT_OLD again."; fi
+        else
+            rm -f "$f.new"
+            RT_KEPT=1
+            echo "WARNING: could not put Android Auto 1.$RT_OLD back in $f; it stays at 1.6." >&2
+        fi
+    done
+    if [ "$RT_KEPT" = 0 ]; then rm -f "$RT_MARK"; fi
+fi
+# Off (or turned off above): the hook writes no route file either, also when
+# the green menu's switch had it on.
+if ! grep -q '^CLUSTERMAP_ROUTE_TILE=1[ 	]*$' "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null &&
+   grep -q '^GAL_NAV_ROUTE_STATE=1[ 	]*$' "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null; then
+    if sed -e 's/^GAL_NAV_ROUTE_STATE=1[ 	]*$/GAL_NAV_ROUTE_STATE=0/' "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" \
+            > "$PRELOAD_WRITE_DIR/gal_dualscreen.conf.new" &&
+       mv "$PRELOAD_WRITE_DIR/gal_dualscreen.conf.new" "$PRELOAD_WRITE_DIR/gal_dualscreen.conf"; then
+        echo "Route tile: off, so the hook writes no route file (GAL_NAV_ROUTE_STATE=0)."
+    else
+        rm -f "$PRELOAD_WRITE_DIR/gal_dualscreen.conf.new"
+        echo "WARNING: could not set GAL_NAV_ROUTE_STATE=0; the hook goes on writing the route file, which nothing reads." >&2
+    fi
+fi
 if [ "$HD1080_AUTO" = 1 ] && [ "$FRAME_MODE" = 1080p ]; then
     echo "CLUSTERMAP_1080P: on, the tested default on $TRAIN (CLUSTERMAP_1080P=0 in gal_dualscreen.conf, or Sharper map OFF in the green menu, turns it off)."
 fi
@@ -2292,7 +2401,9 @@ fi
 # feature jars (OWN_FEATURES: name, its settings joined by +, and jar)
 # replace no stock class:
 #   ClusterMapSpeed.jar    the speed badge's speed, limit and knob placement
-#                          (player/badge.h); CLUSTERMAP_SPEED_BADGE=1
+#                          (player/badge.h), the route tile's knob placement
+#                          and the car's clock (its time zone);
+#                          CLUSTERMAP_SPEED_BADGE=1 or CLUSTERMAP_ROUTE_TILE=1
 #   ClusterMapAaTouch.jar  the touchpad cursor; CLUSTERMAP_AA_TOUCH_CURSOR=1
 #                          (the start jar then hands Android Auto the
 #                          cursor's touchscreen), CLUSTERMAP_CP_TOUCH_CURSOR=1
@@ -2315,7 +2426,7 @@ fi
 # P5098. VW, SEAT, Skoda and the older Audi firmwares have no such class;
 # any other build is skipped and the install says why.
 OWN_JAVA_LSD_SIZES="44688282 44686159 44051746 58131096 58138568 60618295 60645336 60653771 43229093 58125000"
-OWN_FEATURES="speed:CLUSTERMAP_SPEED_BADGE:ClusterMapSpeed.jar touch:CLUSTERMAP_AA_TOUCH_CURSOR+CLUSTERMAP_CP_TOUCH_CURSOR+CLUSTERMAP_AA_INPUT_LOG:ClusterMapAaTouch.jar softkeys:CLUSTERMAP_SOFTKEY_DPAD:ClusterMapSoftkeys.jar bapzoom:CLUSTERMAP_CARPLAY_WHEEL_ZOOM:ClusterMapBapZoom.jar"
+OWN_FEATURES="speed:CLUSTERMAP_SPEED_BADGE+CLUSTERMAP_ROUTE_TILE+CLUSTERMAP_CAR_DATA:ClusterMapSpeed.jar touch:CLUSTERMAP_AA_TOUCH_CURSOR+CLUSTERMAP_CP_TOUCH_CURSOR+CLUSTERMAP_AA_INPUT_LOG:ClusterMapAaTouch.jar softkeys:CLUSTERMAP_SOFTKEY_DPAD:ClusterMapSoftkeys.jar bapzoom:CLUSTERMAP_CARPLAY_WHEEL_ZOOM:ClusterMapBapZoom.jar"
 OWN_LSD=`file_size /ifs/lsd.jxe`
 OWN_FITS=0
 for OWN_SIZE in $OWN_JAVA_LSD_SIZES; do
@@ -2392,7 +2503,7 @@ esac
 if [ -n "$OWN_ADDED" ]; then
     echo "Own features: $OWN_ADDED added for $OWN_ASKED (checked against this unit's interface); they start after the reboot."
 elif [ -z "$OWN_ASKED" ]; then
-    echo "Own features: none switched on, nothing added (the speed: ClusterMap > ClusterMapSpeed; the cursor: ClusterMap > ClusterMapTouchpad; the soft keys: ClusterMap > ClusterMapWheelKeys; then install again)."
+    echo "Own features: none switched on, nothing added (the speed: ClusterMap > ClusterMapSpeed; the route tile: ClusterMap > ClusterMapRoute; the car data: ClusterMap > ClusterMapCarData; the cursor: ClusterMap > ClusterMapTouchpad; the soft keys: ClusterMap > ClusterMapWheelKeys; then install again)."
 elif [ "$OWN_FITS" != 1 ]; then
     echo "Own features: not added for $OWN_ASKED, this unit's interface (lsd.jxe, ${OWN_LSD:-unreadable} bytes, $TRAIN) is not one they were checked against."
 elif [ "$OWN_CAN" != 1 ]; then

@@ -421,6 +421,75 @@ N="`cp_line VIEW card; cp_line CARD_POSITION right; cp_line HIDE_NAV 0`"
 if [ -z "$N" ]; then res gem.carplay_choices PASS -; else res gem.carplay_choices FAIL "$N"; fi
 if N=`shell_noise /tmp/gem_install.out`; then res gem.install.shell FAIL "`echo "$N" | head -2`"; fi
 
+# 5a2. the speed badge and the route tile share the decoder's setting: the one that goes
+#      off last puts it back, whether the badge goes off in the menu or on the settings page.
+if grep -q '^CLUSTERMAP_HAS=.*ownjava' $PC 2>/dev/null && [ -f $AW ]; then
+    RD=/mnt/app/eso/lib/gal_dualscreen
+    direct() { DV=`sed -n 's/^GAL_PLAYER_NVSS_DIRECT=//p' $PC | tail -1`; echo ${DV:-1}; }
+    share() {   # name, wanted value, wanted marks
+        SM=`cd $RD; ls speed_badge_direct.mark route_tile_direct.mark car_data_direct.mark 2>/dev/null | sed 's/_direct.mark//'`; SM=`echo $SM`
+        if [ "`direct`" = "$2" ] && [ "$SM" = "$3" ]; then res share.$1 PASS -; else res share.$1 FAIL "direct=`direct` marks=$SM"; fi
+    }
+    cp $PC /tmp/share_conf.bak; cp $OWN /tmp/share_own.bak 2>/dev/null || : > /tmp/share_own.bak
+    sh $PKG/GEM/car_data_off.sh > /tmp/gem_share.out 2>&1   # a card may have it on; its own part is below
+    SD=`direct`; if [ "$SD" = 0 ]; then S1=; S2=; else S1=speed_badge; S2=route_tile; fi
+    sh $PKG/GEM/route_tile_on.sh >> /tmp/gem_share.out 2>&1
+    if ! grep -q 'route tile is only for' /tmp/gem_share.out; then
+        share tile_on 0 "$S2"
+        sh $PKG/GEM/speed_badge_on.sh >> /tmp/gem_share.out 2>&1; share both_on 0 "$S2"
+        sh $PKG/GEM/route_tile_off.sh >> /tmp/gem_share.out 2>&1; share tile_off 0 "$S1"
+        sh $PKG/GEM/route_tile_on.sh >> /tmp/gem_share.out 2>&1
+        sh $PKG/GEM/speed_badge_off.sh >> /tmp/gem_share.out 2>&1; share badge_off_menu 0 "$S2"
+        sh $PKG/GEM/route_tile_off.sh >> /tmp/gem_share.out 2>&1; share all_off_menu $SD ""
+        sh $PKG/GEM/speed_badge_on.sh >> /tmp/gem_share.out 2>&1
+        sh $PKG/GEM/route_tile_on.sh >> /tmp/gem_share.out 2>&1
+        sh $AW CLUSTERMAP_SPEED_BADGE 0 >> /tmp/gem_share.out 2>&1; share badge_off_page 0 "$S2"
+        sh $PKG/GEM/route_tile_off.sh >> /tmp/gem_share.out 2>&1; share all_off_page $SD ""
+        # the car data is the third; another style goes back to its own place
+        if [ "$SD" = 0 ]; then S3=; else S3=car_data; fi
+        sh $PKG/GEM/speed_badge_on.sh >> /tmp/gem_share.out 2>&1
+        sh $PKG/GEM/car_data_on.sh >> /tmp/gem_share.out 2>&1; share car_on 0 "$S1"
+        sh $PKG/GEM/speed_badge_off.sh >> /tmp/gem_share.out 2>&1; share car_keeps 0 "$S3"
+        car_lines() { grep "^CLUSTERMAP_CAR_DATA" $PC | tr '\n' ' '; }
+        sh $PKG/GEM/car_place_bottom_left.sh >> /tmp/gem_share.out 2>&1
+        if grep -q '^CLUSTERMAP_CAR_DATA_BOTTOM=8$' $PC; then res share.car_place PASS -; else res share.car_place FAIL "`car_lines`"; fi
+        echo "800 298 135 113 113 142 1" > /tmp/clustermap-cardata.where   # as the player writes it on a C7.5
+        sh $PKG/GEM/car_place_bottom_right.sh >> /tmp/gem_share.out 2>&1
+        if grep -q '^CLUSTERMAP_CAR_DATA_RIGHT=128$' $PC && grep -q '^CLUSTERMAP_CAR_DATA_TOP=113$' $PC && grep -q '^CLUSTERMAP_CAR_DATA_BOTTOM=-1$' $PC; then res share.car_dial PASS -; else res share.car_dial FAIL "`car_lines`"; fi
+        rm -f /tmp/clustermap-cardata.where
+        sh $PKG/GEM/car_data_horizontal.sh >> /tmp/gem_share.out 2>&1
+        if grep -q '^CLUSTERMAP_CAR_DATA_STYLE=2$' $PC && grep -q '^CLUSTERMAP_CAR_DATA_BOTTOM=-1$' $PC; then res share.car_style PASS -; else res share.car_style FAIL "`car_lines`"; fi
+        sh $PKG/GEM/car_data_status.sh >> /tmp/gem_share.out 2>&1
+        sh $PKG/GEM/car_data_off.sh >> /tmp/gem_share.out 2>&1; share car_off $SD ""
+        if N=`shell_noise /tmp/gem_share.out`; then res share.shell FAIL "`echo "$N" | head -2`"; fi
+    fi
+    cp /tmp/share_conf.bak $PC; cp /tmp/share_own.bak $OWN
+    # 5a3. the tile's OFF puts the Android Auto version back however the tile came on:
+    #      by the install, by the menu with another card since, or off on the card.
+    if ! grep -q 'route tile is only for' /tmp/gem_share.out; then
+        minor() {   # name, wanted version, wanted mark
+            MV=`sed -n 's/^GAL_DUALSCREEN_AAP_MINOR=//p' $PC | tail -1`; MM=`cat $RD/route_tile_minor.mark 2>/dev/null`
+            if [ "$MV" = "$2" ] && [ "$MM" = "$3" ]; then res minor.$1 PASS -; else res minor.$1 FAIL "1.$MV mark=$MM"; fi
+        }
+        cp $PKG/gal_dualscreen.conf /tmp/minor_card.bak; rm -f $RD/route_tile_minor.mark
+        card() { sed -e '/^CLUSTERMAP_ROUTE_TILE=/d' -e "s/^GAL_DUALSCREEN_AAP_MINOR=.*/GAL_DUALSCREEN_AAP_MINOR=$2/" /tmp/minor_card.bak > $PKG/gal_dualscreen.conf; echo "CLUSTERMAP_ROUTE_TILE=$1" >> $PKG/gal_dualscreen.conf; }
+        card 1 5; run_update minoron; minor install_on 6 5
+        run_update minoron2; minor install_again 6 5
+        sh $PKG/GEM/route_tile_off.sh >> /tmp/gem_share.out 2>&1; minor menu_off 5 ""
+        sh $PKG/GEM/route_tile_on.sh >> /tmp/gem_share.out 2>&1; minor menu_on 6 5
+        # a newer package's card, as shipped: the menu's choice is kept, and so is the mark
+        cp $PKG/scripts/package_version.txt /tmp/minor_ver.bak; echo newer > $PKG/scripts/package_version.txt
+        cp /tmp/minor_card.bak $PKG/gal_dualscreen.conf; run_update minorcard; minor other_card 6 5
+        cp /tmp/minor_ver.bak $PKG/scripts/package_version.txt; run_update minorsame
+        card 0 5; run_update minoroff; minor card_off 5 ""
+        run_update minoroff2; minor card_off_again 5 ""
+        card 1 7; run_update minor7; minor own_kept 7 ""
+        sh $PKG/GEM/route_tile_off.sh >> /tmp/gem_share.out 2>&1; minor own_kept_off 7 ""
+        if N=`shell_noise /tmp/gem_share.out`; then res minor.shell FAIL "`echo "$N" | head -2`"; fi
+        cp /tmp/minor_card.bak $PKG/gal_dualscreen.conf; cp /tmp/share_own.bak $OWN; run_update minorback; expect minorback CLUSTERMAP_INSTALL_OK
+    fi
+fi
+
 # 5b. the settings page: not there after an install, on and off by its own switch, and the
 #     uninstall takes it along. Only on cards that carry it.
 L=/mnt/app/eso/hmi/lsd

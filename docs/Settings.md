@@ -152,7 +152,8 @@ navigation's; the log says which.
 
 The speed comes through the package's own `ClusterMapSpeed.jar`, started by
 `ClusterMapStart.jar` (one stock Android Auto class, as stock otherwise).
-The install adds both only while `CLUSTERMAP_SPEED_BADGE=1`: switch the
+The install adds both only while `CLUSTERMAP_SPEED_BADGE=1` (or the route
+tile's `CLUSTERMAP_ROUTE_TILE=1`): switch the
 badge on in the green menu (or set the line on the card), then install and
 reboot once (on the [settings page](SettingsPage.md) the switch does the
 install itself); with it off, an install takes them out again. Only on the
@@ -184,7 +185,7 @@ log's last lines.
 - `CLUSTERMAP_SPEED_BADGE_STYLE`: `1` (shipped) the text alone, no
   background: on a dark map white with a soft dark shadow, on a light map
   dark grey with a soft light glow; red over the limit, always with the
-  light glow. The map's own brightness under the badge decides, not the
+  light glow. The map's own brightness decides ([DayNight.md](DayNight.md)), not the
   car's day or night design. `2` a white circle with the text in
   black.
 - `CLUSTERMAP_SPEED_BADGE_SIZE`: height in pixels of the map's window,
@@ -217,6 +218,112 @@ log's last lines.
 
 The player log says where it drew it and when it turned (`speed badge:`);
 `/tmp/clustermap-speedbadge.log` has the jar's side (unit, limits).
+
+</details>
+
+<details>
+<summary><code>CLUSTERMAP_ROUTE_TILE</code>: route tile beside Google's turn card (shipped: off)</summary>
+
+On the Audi A6/A7 C7.5 cockpit Google draws its turn card alone. `1` adds a
+column joined to the card's right edge, in the card's look: "Then" and the
+turn after the next on the card's teal (when the phone sends one), and on a
+strip below it the time left, the distance left and the arrival time, as
+Google draws them under the card when it has room. During an Android Auto
+route only, with full frame or without. Not in CarPlay: the iPhone draws its
+own card, and the tile reads only Android Auto's route data.
+
+Where: the A6/A7 C7.5 (the `AU57x` trains and the Taiwanese `AUG11` ones,
+car-tested on `K3663`) and, not car-tested, the Audi A3 8V (`routesport` in
+profiles.conf, P5089) in its Virtual Cockpit's Sport view, where Google's
+card leaves the time out (#329): there the tile hangs under the card's left
+end, and the install and the switch add `CLUSTERMAP_ROUTE_TILE_VIEW=sport`.
+On any other car the install turns it off and the green menu's switch
+refuses.
+
+What goes with it: the phone sends this data only from Android Auto 1.6, so
+the unit claims 1.6 where it claimed less (`GAL_DUALSCREEN_AAP_MINOR=6`; a
+higher setting stays). The cockpit's own turn arrows and the HUD then get
+the phone's newer messages through the hook's translation. The hook reads
+only `GAL_` settings, so `GAL_NAV_ROUTE_STATE=1` has it write the tile's
+data. With Audi's hardware decoder it needs `GAL_PLAYER_NVSS_DIRECT=0`, as
+the speed badge. The green menu's ON sets all three and OFF puts them back,
+the version also when the install had raised it; the install sets the first
+two in its settings copy, and with the tile off puts the version back. They count from the
+next phone connection.
+
+Green menu: `ClusterMapRoute`: 1 on, 2 off, 3-10 place it as the speed badge
+(corners, the knob, the size, back to the built-in place; sample text shows
+while the knob places it with no route), 11 the status. At the built-in place it
+shows only beside Google's card; where you put it yourself it always shows during a route. Every save adds a
+line to `ClusterMap/run_logs/route_tile_places.txt`. The knob's placing and
+the car's clock (for an arrival in another time zone) come through
+`ClusterMapSpeed.jar`, which the install adds with the tile on as with the
+speed badge, on the same units: switch the tile on, then install and reboot
+once.
+
+- `CLUSTERMAP_ROUTE_TILE_SIZE`: height in pixels of the map's window,
+  40-160 and at most a third of the window, the width about 1.6 times that
+  (104 x 66 on the A6/A7 C7.5). A long bottom line, such as an arrival in
+  another time zone, widens it to the right, up to twice the height (132),
+  until the route ends.
+- `CLUSTERMAP_ROUTE_TILE_LEFT`, `_RIGHT`, `_TOP`, `_BOTTOM`: gaps as the
+  speed badge's; -1 = the place's. The 800x298 Audi MOST cockpit (A6/A7
+  C7.5) starts it at 585 from the left, 10 from the top, 66 high, joined to
+  the card as measured on a photo; the A3 8V's 1440x455 at 24 from the
+  left, 182 from the top, 98 high, under the Sport view's card (from a
+  video); any other window top right.
+- `CLUSTERMAP_ROUTE_TILE_VIEW`: `classic`, `large` or `sport`: the tile
+  only while the cockpit shows that view (the view the hook last sent the
+  phone, with `GAL_SECONDARY_LARGE_INSETS` / `_SPORT_INSETS` set; the hook
+  writes it to `/tmp/clustermap-view`); `any` or unset = every view.
+
+</details>
+
+<a id="car-data"></a>
+<details>
+<summary><code>CLUSTERMAP_CAR_DATA</code>: consumption, average and altitude over the map (shipped: off)</summary>
+
+`CLUSTERMAP_CAR_DATA=1` draws the consumption right now as a bar with its
+number, the average since the start (Ø) and the altitude (`player/car_data.h`,
+`CarData` in `ClusterMapSpeed.jar`). Car-tested
+on one A6 C7.5 (3.0 TDI) with Android Auto, where the consumption right now is by eye mostly
+the same as the dash's own. A car that does not send its
+consumption right now, such as the A6/A7 C7.5, still sends the running average of
+its consumption chart; the last seconds are worked out from that and the speed
+(`FuelNow`), up to a second late. Standing, the number is litres an hour (l/h), 0.0 with the
+engine off (start-stop). For about 20 seconds every 5 minutes, when the chart begins a new
+bar, it is a guess from the speed and what was measured just before. Below 30 km/h and just after
+a stop it is over the last 5 to 10 metres, or every start would show 99.9. After the unit's
+start the bar's own begin is not known, as the car does not repeat it. It is worked out from the values, often within
+one or two minutes of driving, else it takes until the next bar, up to 5 minutes. Rolling, the number is an estimate from the
+speed until then and has a `~` before it (`~8.3`, `~25`); standing, there is none. Until the car gives its average since the start, Ø is worked out the
+same way from this start of the unit, so it can differ from the dash. Another car's chart may work
+differently: a value that does not fit is noticed, and the consumption right now is then left out. The bar ends at the
+highest consumption of the last 2 minutes that lasted 5 seconds, at least 20 and at most 40 l/100 km, with a mark at every 5, and is empty while standing.
+Where the car's average is in mpg or km/l the bar is the other way round, the longer the better: 0 to
+50 mpg (UK 60, 20 km/l), all of it red to 15.7 mpg, yellow at 23.5 and green from 47; rolling without
+fuel it is full and says 99. With mpg the altitude is in feet, and standing the number is gallons an hour.
+The unit is that of the car's own averages. No car with these units has tried it yet.
+The altitude comes from the car's own navigation, in steps of 5 m.
+
+| Setting | Values |
+|---|---|
+| `CLUSTERMAP_CAR_DATA` | `1` on, `0` off (default) |
+| `CLUSTERMAP_CAR_DATA_STYLE` | `1` round, along a dial; `2` horizontal; `0` (default) round on the A6/A7 C7.5, horizontal elsewhere |
+| `CLUSTERMAP_CAR_DATA_BAR` | `auto` (default: consumption right now); `boost`, `power`, `torque` on a car that sends them; `off` |
+| `CLUSTERMAP_CAR_DATA_LOG` | `1`: `/tmp/clustermap-cardata.log` also has what the car sent and the speed twice a second, to check the consumption after a drive; do not post such a log. `0` (default) |
+| `CLUSTERMAP_CAR_DATA_SIZE` | height 30-240, `0` the place's |
+| `CLUSTERMAP_CAR_DATA_LEFT`, `_RIGHT`, `_TOP`, `_BOTTOM` | gaps in pixels, `-1` the place's |
+
+The map's own brightness decides between the night look (white) and the day
+look (dark); the bar is green at first, yellow at 10 l/100 km and red from 15 in both. A value
+the car does not send shows `--` for 30 seconds and is then left out. Green
+menu: `ClusterMapCarData`: 1 round, 2 horizontal, 3 off, 4-11 place it as the
+speed badge, 12 the status. Right of the middle the round one is mirrored, for
+the right dial; on the A6/A7 C7.5 its corner entries start along the left or
+right dial. Every save adds a line to
+`ClusterMap/run_logs/car_data_places.txt`. The first time, switch it on, then
+install and reboot once.
 
 </details>
 

@@ -73,6 +73,7 @@ primary-dpi
 radio-tab
 rear-camera
 retrofit
+route-tile
 send-logs
 setting-ignored
 sharper-map
