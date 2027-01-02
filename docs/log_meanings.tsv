@@ -41,6 +41,7 @@ video.config.add	A video config (resolution, fps, margins, DPI) was added for a 
 video.insets	The insets (safe area) sent to the phone.	success is normal. clamped: insets were reduced to fit. too_long/failed: payload too big; insets not sent.
 video.viewing_distance	Viewing distance sent to the phone.	Information only.
 aap.version	Android Auto protocol minor version announced.	failed/skipped: the phone gets the stock version; cockpit features may be missing.
+aap.version_response	The phone's answer on the Android Auto version (route tile on only).	claimed_minor= is what the unit told the phone, phone= what it answered. Below 6 the phone sends no route data for the tile.
 aap.channel.open	A channel opened between phone and unit.	unresolved: channel not matched to a service.
 aap.setup	A video sink was set up by the phone (selected config).	For each role once per session.
 aap.setup.complete	Video setup finished.	result=0 is ok.
@@ -124,6 +125,7 @@ cluster.input.msg	A cockpit input message.	Information.
 main.input.binding	The phone asked to bind main-screen keys.	Information.
 input.inject	A key injected from the input file.	failed: bad line in the input file.
 nav.rgd	Route guidance data written for the cockpit arrows.	enabled=0: off. write failed: /tmp problem.
+nav.route	The route tile's data from the phone (tile on only): what changed in the time, distance, arrival or the turn after the next, the route file written or removed. No road names or addresses.	warning=minor_below_6: the phone sends no route data, claim 1.6 or later. active=1 with left_s=-1 and dest_m=-1: the phone sends no time or distance. write failed: /tmp problem.
 nav.step	A navigation step from the phone.	Information.
 nav.translate	Phone navigation translated for the car's cluster.	dropped nothing_usable: the phone sent no turn data.
 fix.hide_nav_status	Whether the phone's nav status is hidden.	Information.

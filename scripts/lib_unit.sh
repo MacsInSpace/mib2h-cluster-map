@@ -13,6 +13,25 @@ train_has()
     return 1
 }
 
+# Whether train $1 is an Audi A6/A7 C7.5 (MIB2 High AU57x, and the
+# Taiwanese AUG11 build of the same car): the trains the route tile is made
+# for (player/route_tile.h), the place and size of whose card it knows.
+train_c75()
+{
+    case "$1" in
+        *_AU57x_*|*_TW_AUG11_*) return 0 ;;
+    esac
+    return 1
+}
+# route_tile_train <profiles.conf> <train>: the route tile may be on here:
+# the A6/A7 C7.5, or a train whose line says "routesport" (the A3 8V, its
+# Virtual Cockpit's Sport view only).
+route_tile_train()
+{
+    train_c75 "$2" && return 0
+    train_has "$1" "$2" routesport
+}
+
 # carplay_checked <profiles.conf> <train> <size>: a "carplay" line says this
 # train's CarPlay library of <size> bytes was checked against its firmware
 # package (tools/carplay_check.py). Not a "train" line: it does not make the
