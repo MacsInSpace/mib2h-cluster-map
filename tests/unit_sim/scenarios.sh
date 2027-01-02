@@ -81,6 +81,15 @@ else res install.auto_resolved PASS -; fi
 case "`cat /net/rcc/dev/shmem/version.txt`" in
     *K3663*) WANT_WK=remap WANT_ACK=0 ;; *P4526*) WANT_WK=0 WANT_ACK=1 ;; *) WANT_WK=0 WANT_ACK=0 ;;
 esac
+# the touchpad cursor: on where it is car-tested, with its jar, CarPlay's on K3663 only
+case "`cat /net/rcc/dev/shmem/version.txt`" in
+    *_AU57x_K3663*) WANT_CUR=1,1 ;; *_US_AU57x_K3341*|*_AU37x_P5089*) WANT_CUR=1,0 ;; *) WANT_CUR=0,0 ;;
+esac
+GOT_CUR=`sed -n 's/^CLUSTERMAP_AA_TOUCH_CURSOR=//p' $IC | head -1`,`sed -n 's/^CLUSTERMAP_CP_TOUCH_CURSOR=//p' $IC | head -1`
+GOT_CJ=no; if [ -f /mnt/app/eso/hmi/lsd/jars/ClusterMapAaTouch.jar ]; then GOT_CJ=yes; fi
+WANT_CJ=yes; if [ $WANT_CUR = 0,0 ]; then WANT_CJ=no; fi
+if [ "$GOT_CUR" = $WANT_CUR ] && [ $GOT_CJ = $WANT_CJ ]; then res install.cursor_default PASS "$GOT_CUR"
+else res install.cursor_default FAIL "$GOT_CUR jar $GOT_CJ, want $WANT_CUR jar $WANT_CJ"; fi
 GOT_WK=`sed -n 's/^CLUSTERMAP_WHEEL_KEYS=//p' $IC | head -1`; GOT_ACK=`sed -n 's/^GAL_ACK_EVERY_FRAME=//p' $IC | head -1`
 if [ "$GOT_WK/$GOT_ACK" = "$WANT_WK/$WANT_ACK" ]; then res install.auto_values PASS "$GOT_WK/$GOT_ACK"
 else res install.auto_values FAIL "wheel keys $GOT_WK (want $WANT_WK), ack $GOT_ACK (want $WANT_ACK)"; fi
@@ -277,6 +286,11 @@ if [ -f $AW ]; then
         if grep -q 'find \$BASE_DIR/lsd/jars' $OJ/lsd.sh; then [ -f $OJ/jars/$1 ]
         else grep -v '^[ 	]*#' $OJ/lsd.sh | grep -q "/$1"; fi
     }
+    # the cursor is on by default on some trains: off first, so each add-on is seen alone, and back on at the end
+    CUR_ON=
+    for k in AA_TOUCH_CURSOR CP_TOUCH_CURSOR; do
+        if [ "`pv CLUSTERMAP_$k`" = 1 ]; then CUR_ON="$CUR_ON $k"; aw own_${k}_default_off CLUSTERMAP_$k 0; fi
+    done
     for o in SPEED_BADGE:ClusterMapSpeed.jar AA_TOUCH_CURSOR:ClusterMapAaTouch.jar CP_TOUCH_CURSOR:ClusterMapAaTouch.jar SOFTKEY_DPAD:ClusterMapSoftkeys.jar AA_INPUT_LOG:ClusterMapAaTouch.jar; do
         ok=CLUSTERMAP_${o%%:*}; oj_=${o#*:}; OD=`pv GAL_PLAYER_NVSS_DIRECT`
         case " `pv CLUSTERMAP_HAS` " in
@@ -297,6 +311,7 @@ if [ -f $AW ]; then
                 if [ -f /mnt/app/eso/lib/gal_dualscreen/speed_badge_direct.mark ] || oj $oj_; then res apply.own_${o%%:*}_nothing FAIL "left behind"; else res apply.own_${o%%:*}_nothing PASS -; fi ;;
         esac
     done
+    for k in $CUR_ON; do aw own_${k}_default_on CLUSTERMAP_$k 1; done
     # GAL_VC_LAYOUTS=auto: both map layouts on Audi 1440x455, off elsewhere
     case "`cat /net/rcc/dev/shmem/version.txt`" in
         *_AUG22_*) VL=72:3:33/74:3:20,102,101,33 ;;

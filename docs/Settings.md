@@ -648,13 +648,18 @@ one module with the other.
 </details>
 
 <details>
-<summary><a id="touchpad-cursor-settings"></a><code>CLUSTERMAP_AA_TOUCH_CURSOR</code>: the MMI touchpad as a cursor in Android Auto (shipped: off)</summary>
+<summary><a id="touchpad-cursor-settings"></a><code>CLUSTERMAP_AA_TOUCH_CURSOR</code>: the MMI touchpad as a cursor in Android Auto (shipped: <code>auto</code>)</summary>
 
 Cars with an MMI touchpad. Car-tested on an A6/A7 C7.5 `K3663`, and on the
 newer Audi interface (A4/A5/Q5/Q7, A3, Q2) on one car so far, an A3/RS3 8V
 `P5089`. A knob-only control panel, and VW, SEAT and Skoda units, keep
 everything stock. CarPlay has its own switch (below). After upstream
 PR #334.
+
+`auto` is `1` on the trains where it is car-tested (A6/A7 C7.5 `K3663` and US
+`K3341`, A3/S3/RS3 8V `P5089`) and `0` elsewhere. `0` leaves the touchpad as
+Audi made it: a swipe moves Android Auto's focus. Your own choice, on the card
+or from the green menu, is kept at the next install.
 
 `1`: on the Android Auto screen the touchpad moves a round cursor over the
 picture, and a tap sends a touch to the phone at the cursor. The knob, BACK
@@ -696,7 +701,8 @@ Green menu: `ClusterMapTouchpad`. The other settings count within 2 s:
 
   Entries 15 to 18.
 - `CLUSTERMAP_CP_TOUCH_CURSOR`: the same cursor in CarPlay, with the
-  settings above (shipped: off). To switch it on:
+  settings above (shipped: `auto`, which is `1` on `K3663` and `0`
+  elsewhere). To switch it on:
   1. Entry 19, or `CLUSTERMAP_CP_TOUCH_CURSOR=1` in the card's
      `gal_dualscreen.conf`.
   2. The first time only: install again and reboot, which adds the cursor's

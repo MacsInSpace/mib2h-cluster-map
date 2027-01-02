@@ -17,7 +17,7 @@ card says which. If Android Auto stops working after the install, uninstall
 
 1. Switch on what you test: the badge in green menu > ClusterMap >
    ClusterMapSpeed > **1**, the cursor in ClusterMap > ClusterMapTouchpad >
-   **1** (or set `CLUSTERMAP_SPEED_BADGE=1` and `CLUSTERMAP_AA_TOUCH_CURSOR=1`
+   **1** (already on with `K3663`, US `K3341` and `P5089`; or set `CLUSTERMAP_SPEED_BADGE=1` and `CLUSTERMAP_AA_TOUCH_CURSOR=1`
    in the card's `gal_dualscreen.conf`).
 2. Copy the package to the SD card as usual and install it (see
    [Install.md](Install.md)). Reboot.

@@ -202,6 +202,19 @@ public final class CarSign implements org.dsi.ifc.cardriverassistance.DSICarDriv
                 .append(message).append(" request ").append(requestType).toString());
     }
 
+    /* Only in the US A3's K5512 (MU1484): four more, or a call would be an AbstractMethodError there. */
+    public void updateACCCrossRail(boolean a0, int valid) {
+    }
+
+    public void updateACCCurveAssistExtended(boolean a0, int a1, int valid) {
+    }
+
+    public void updateLDWOnOff(boolean a0, int valid) {
+    }
+
+    public void updateLDWHCAEmergencyAssist(boolean a0, int valid) {
+    }
+
     public void updateACCViewOptions(ACCViewOptions a0, int valid) {
     }
 

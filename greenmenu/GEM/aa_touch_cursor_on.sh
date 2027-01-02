@@ -1,7 +1,7 @@
 #!/bin/sh
 # Green menu switch for the Android Auto touchpad cursor (AaTouch, in
 # ClusterMapAaTouch.jar, started by ClusterMapStart.jar), which reads its line
-# again within 2 s; every install adds the jar. The phone
+# again within 2 s; an install adds the jar while the cursor is on. The phone
 # is told of a touchscreen only when the unit starts Android Auto's service,
 # once a start, so taps need a reboot.
 . "`dirname "$0"`/common.sh"
