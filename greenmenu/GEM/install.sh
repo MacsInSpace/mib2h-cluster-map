@@ -1,4 +1,7 @@
 #!/bin/sh
+# ssh host "command" gives no PATH, so dirname is missing (see enable_hook.sh).
+PATH=/proc/boot:/bin:/usr/bin:/usr/sbin:/sbin:/mnt/app/armle/bin:/mnt/app/armle/sbin:/mnt/app/armle/usr/bin:/mnt/app/armle/usr/sbin:$PATH
+export PATH
 . "`dirname "$0"`/common.sh"
 # The one install entry for every unit. It picks the best this firmware can do:
 #   1. the Android Auto map on the cluster, where the hook has a profile;
