@@ -527,9 +527,11 @@ tested on that car. When owners of another car settle on values, they become
 that car's `auto` in the next release.
 
 To use your own, replace `auto` with numbers and install again; the installer
-keeps them. Lower DPI draws the map and its text smaller; raise an inset (0
-to 127) if something hides behind the dials. `update_result.txt` says which
-values were used. Values owners have used are in the
+keeps them. Lower DPI draws the map and its text smaller; raise an inset if
+something hides behind the dials. On a wide window a top or bottom inset keeps
+nothing clear up to 91 (800×298, 1010×376) or 114 (1440×455):
+[why](Settings.md#2-android-auto-map-size-and-position). `update_result.txt`
+says which values were used. Values owners have used are in the
 [Install guide](Install.md#settings-owners-have-settled-on); Skoda owners
 share full settings with photos in #224.
 
@@ -732,7 +734,8 @@ Track info goes to the cockpit's own media page instead (see
   force light or dark (`ClusterMapAndroidAuto`).
 - **The car's own overlays**: lines the cockpit draws over its map, such as
   the street name bar on an Audi A6/A7, stay there (#126). Raise the bottom
-  inset so the app keeps that strip clear.
+  inset so the app keeps that strip clear; on their 800×298 window it has to
+  be above 91.
 
 </details>
 

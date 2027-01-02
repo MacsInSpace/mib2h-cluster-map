@@ -368,6 +368,7 @@ package() {
   # Every event= log line has a meaning in docs/log_meanings.tsv and docs/Logs.md is current.
   sh "$ROOT/tests/log_dictionary_test.sh" || { echo "REJECTED: tests/log_dictionary_test.sh failed"; exit 1; }
   sh "$ROOT/tests/cluster_frame_test.sh" >/dev/null || { echo "REJECTED: tests/cluster_frame_test.sh failed"; exit 1; }
+  sh "$ROOT/tests/insets_note_test.sh" >/dev/null || { echo "REJECTED: tests/insets_note_test.sh failed"; exit 1; }
   cc -O1 -I "$ROOT/src" "$ROOT/tests/hd_frame_insets_test.c" -o "$ROOT/build/hd_frame_insets_test" &&
      "$ROOT/build/hd_frame_insets_test" >/dev/null || { echo "REJECTED: tests/hd_frame_insets_test.c failed"; exit 1; }
   cc -O1 -I "$ROOT/src" "$ROOT/tests/nav_rgd_test.c" "$ROOT/src/nav_rgd.c" -o "$ROOT/build/nav_rgd_test" &&

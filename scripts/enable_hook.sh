@@ -959,19 +959,28 @@ if [ "$CONF_DPI" = auto ] || [ "$CONF_INSETS" = auto ]; then
         echo "WARNING: could not fill in the auto settings; the hook uses its built-in values." >&2
     fi
 fi
-# #96: in full frame the insets count from the edge of the old margin band's
-# frame, so a top or bottom inset no larger than that band's margin (114
-# lines on 1440x455) comes out as 0 and changing it does nothing.
-if [ "$FRAME_MODE" = full-frame ] && [ "${BAND_MARGIN_H:-0}" -gt 0 ]; then
+# #96, #258: top and bottom insets count from the edge of the whole 480-line
+# picture, and a window wider than 5:3 shows only its middle. So an inset no
+# larger than the lines hidden on that side (91 on 800x298 and 1010x376, 114 on
+# 1440x455) keeps no part of the window clear. In full frame it comes out as 0
+# (src/gal_hook.c). At 720p and 1080p insets count from the window's edge. With
+# margins this is said only about numbers the owner wrote: the tested values of
+# some cars have such an inset.
+INSETS_NOTE=0
+case "$FRAME_MODE" in
+    full-frame) INSETS_NOTE=1 ;;
+    800x480) if [ "$CONF_INSETS" != auto ]; then INSETS_NOTE=1; fi ;;
+esac
+if [ "$INSETS_NOTE" = 1 ] && [ "${BAND_MARGIN_H:-0}" -gt 0 ]; then
     FF_INSETS=`sed -n 's/^GAL_SECONDARY_INSETS=\([0-9]*,[0-9]*\),.*$/\1/p' "$PRELOAD_WRITE_DIR/gal_dualscreen.conf" 2>/dev/null | head -1`
     FF_TOP=${FF_INSETS%%,*}
     FF_BOTTOM=${FF_INSETS#*,}
     FF_BAND=`expr $BAND_MARGIN_H / 2 || :`
     if [ -n "$FF_INSETS" ] && { [ "$FF_TOP" -le "$FF_BAND" ] || [ "$FF_BOTTOM" -le "$FF_BAND" ]; }; then
-        echo "NOTE: CLUSTERMAP_FULL_FRAME is on, and a top or bottom inset ($FF_TOP,$FF_BOTTOM) is $FF_BAND or less."
-        echo "  In full frame those first $FF_BAND lines are taken off before the insets apply, so that"
-        echo "  inset counts as 0 and changing it does nothing. Use a value above $FF_BAND, or"
-        echo "  CLUSTERMAP_FULL_FRAME=0 in gal_dualscreen.conf for the insets as written."
+        echo "NOTE: a top or bottom inset ($FF_TOP,$FF_BOTTOM) is $FF_BAND or less."
+        echo "  They count from the edge of the whole 480-line picture, and this window never shows its"
+        echo "  first and last $FF_BAND lines, so that inset keeps no part of the window clear."
+        echo "  To keep a strip clear, use $FF_BAND plus the height of the strip."
     fi
 fi
 # GAL_PLAYER_DECODER=auto (the shipped value): hw on a train whose line in
