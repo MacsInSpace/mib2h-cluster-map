@@ -134,6 +134,7 @@ static GLuint splash_texture(int w, int h, const unsigned char* px) {
 
 static bool g_badgeOn = false, g_routeOn = false, g_carOn = true;
 #define BADGE_CONF_FILE "gal_dualscreen.conf"   /* the installed settings, in the test's folder */
+#include "../player/picture.h"
 #include "../player/badge.h"
 #include "../player/route_tile.h"
 #include "../player/car_data.h"
@@ -156,6 +157,9 @@ static void window(int w, int h, int grey) { g_w = w; g_h = h; g_map.assign((siz
 static bool frame(int us = 50000) {
     g_fb = g_map;
     g_now += us;
+    std::vector<unsigned char> luma((size_t)g_w * g_h);
+    for (size_t i = 0; i < luma.size(); ++i) luma[i] = (g_map[i * 3] * 299 + g_map[i * 3 + 1] * 587 + g_map[i * 3 + 2] * 114) / 1000;
+    picture_note(&luma[0], g_w, g_h, g_now);
     g_quads = g_strips = 0;
     g_minX = g_minY = 1e6f; g_maxX = g_maxY = -1;
     car_draw(g_w, g_h, g_now);

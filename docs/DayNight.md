@@ -72,6 +72,8 @@ then takes the car's own design.
 | Feature | How |
 |---|---|
 | Speed badge (`CLUSTERMAP_SPEED_BADGE`) | in the player |
+| Route tile (`CLUSTERMAP_ROUTE_TILE`) | in the player |
+| Car data (`CLUSTERMAP_CAR_DATA`) | in the player |
 | Touch cursor (`CLUSTERMAP_AA_TOUCH_CURSOR`, `CLUSTERMAP_CP_TOUCH_CURSOR`) | the file |
 
 ## In the log

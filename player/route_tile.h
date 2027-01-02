@@ -112,13 +112,11 @@ static unsigned g_routeTeal = 0;          /* RRGGBB read from the card, 0 = none
 static bool g_routeTealOk = false;
 #define ROUTE_DEFAULT_TEAL 0x1E8E7Eu
 #define ROUTE_COLOUR_LOGS 40
-/* Google's day look: the strip white, the numbers dark. Told from the map's
- * brightness under the card (route_map_luma): day above ROUTE_DAY_LUMA,
- * night again below ROUTE_NIGHT_LUMA. Not yet car-checked: the day colours
- * are the ones Google uses elsewhere (#FFFFFF, #202124, #5F6368). */
-#define ROUTE_DAY_LUMA 150
-#define ROUTE_NIGHT_LUMA 110
+/* Google's day look: the strip white, the numbers dark (#FFFFFF, #202124,
+ * #5F6368). Which one is on: player/picture.h. */
 static bool g_routeDay = false;
+
+static PictureListener g_routeListener("route tile", &g_routeOn);   /* day or night: picture.h */
 
 /* What the texture was made for. */
 static char g_routeShownKey[256] = "";
@@ -802,26 +800,6 @@ static bool route_sample(int winW, int winH, int x, int y, unsigned* rgb) {
     return false;
 }
 
-/* The map's brightness (0-255) just under Google's card: the middle of five
- * points across x0 to x1 (the window, or under the tile where the map is
- * only a strip) ROUTE_MAP_BELOW lines under the tile, so a label or a road
- * under one of them does not decide it. -1 off the window. */
-#define ROUTE_MAP_BELOW 24
-static int route_map_luma(int winW, int winH, int y, int x0, int x1) {
-    if (y < 0 || y >= winH) return -1;
-    if (x0 < 0) x0 = 0;
-    if (x1 > winW) x1 = winW;
-    int v[5];
-    for (int i = 0; i < 5; ++i) {
-        unsigned char p[4] = { 0, 0, 0, 0 };
-        glReadPixels(x0 + (x1 - x0) * (i + 1) / 6, winH - 1 - y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, p);
-        v[i] = (p[0] * 299 + p[1] * 587 + p[2] * 114) / 1000;
-    }
-    for (int i = 1; i < 5; ++i)
-        for (int j = i; j > 0 && v[j - 1] > v[j]; --j) { int t = v[j]; v[j] = v[j - 1]; v[j - 1] = t; }
-    return v[2];
-}
-
 /* ---- settings ----------------------------------------------------------- */
 
 /* One CLUSTERMAP_ROUTE_TILE* line; false for any other. */
@@ -943,11 +921,9 @@ static void route_draw(int winW, int winH, uint64_t nowUs) {
     }
 
     /* The card's teal: just left of the tile a quarter down, or for a tile
-     * under the card just above it near its right end. The map's brightness
-     * under the tile: across the window, or for a tile under the card (a
-     * narrow map beside the dials) across the tile only. */
+     * under the card just above it near its right end. */
     int sx = below ? x + width - 8 : x - 6, sy = below ? y - size / 4 : y + size / 4;
-    int lx0 = below ? x : 0, lx1 = below ? x + width : winW;
+    g_routeDay = picture_day();
     if (g_routeSampledUs == 0 || nowUs - g_routeSampledUs >= ROUTE_SAMPLE_US) {
         g_routeSampledUs = nowUs;
         unsigned rgb = 0;
@@ -962,17 +938,12 @@ static void route_draw(int winW, int winH, uint64_t nowUs) {
         static uint64_t s_logUs = 0;
         static int s_logs = 0;
         if (s_logs < ROUTE_COLOUR_LOGS && rgb != s_logRgb && (s_logUs == 0 || nowUs - s_logUs >= 10000000ULL)) {
-            LOG("route tile: colour at %d,%d #%06X (%s), map brightness %d", sx, sy, rgb,
-                ok ? "card" : "not the card", route_map_luma(winW, winH, y + size + ROUTE_MAP_BELOW, lx0, lx1));
+            LOG("route tile: colour at %d,%d #%06X (%s), %s picture", sx, sy, rgb,
+                ok ? "card" : "not the card", g_routeDay ? "light" : "dark");
             s_logRgb = rgb;
             s_logUs = nowUs;
             ++s_logs;
         }
-        int luma = route_map_luma(winW, winH, y + size + ROUTE_MAP_BELOW, lx0, lx1);
-        bool day = luma < 0 ? g_routeDay : g_routeDay ? luma > ROUTE_NIGHT_LUMA : luma > ROUTE_DAY_LUMA;
-        if (day != g_routeDay)
-            LOG("route tile: %s look (map brightness %d under the card)", day ? "day" : "night", luma);
-        g_routeDay = day;
         g_routeTealOk = ok;
         if (ok) {
             /* steady: a small change (video noise) does not redraw it */

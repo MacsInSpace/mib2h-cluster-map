@@ -80,6 +80,7 @@ static GLuint splash_texture(int, int, const unsigned char*) { return g_nextTex+
 
 static bool g_badgeOn = false;
 #define BADGE_CONF_FILE "gal_dualscreen.conf"   /* the installed settings, in the test's folder */
+#include "../player/picture.h"
 #include "../player/badge.h"
 static bool g_routeOn = true;
 #include "../player/route_tile.h"
@@ -208,13 +209,13 @@ int main() {
     check("A3: no card above it, no tile", frame(1440, 455), 0);
     g_cardX0 = 88;
 
-    /* The map's brightness under the tile, not the dial's. */
-    g_mapLuma = 200; g_dialLuma = 20;
+    /* Day or night as the picture says (picture.h). */
+    g_pictureLight = 1;
     frame(1440, 455);
-    check("A3: a light map under the tile gives the day look (the dial is dark)", g_routeDay, 1);
-    g_mapLuma = 30; g_dialLuma = 230;
+    check("a light picture: the day look", g_routeDay, 1);
+    g_pictureLight = 0;
     frame(1440, 455);
-    check("A3: a dark map gives the night look (the dial is light)", g_routeDay, 0);
+    check("a dark one: the night look", g_routeDay, 0);
 
     /* CLUSTERMAP_ROUTE_TILE_VIEW. */
     check("VIEW=sport is the tile's key", route_conf_key("CLUSTERMAP_ROUTE_TILE_VIEW", "sport"), 1);

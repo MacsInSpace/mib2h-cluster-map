@@ -12,7 +12,7 @@
  *   0  (default) the window's own: round on the A6/A7 C7.5, else horizontal.
  * No background, so the map stays visible. Two looks: white with a dark
  * shadow on a dark map, dark with a light glow on a light one;
- * the map's own brightness under it decides (badge_map_luma), as for the speed badge.
+ * the picture's own brightness decides (player/picture.h).
  *
  * The bar is a faint track, green to 5 l/100 km, yellow at 10 and red from 15. It
  * ends at the highest consumption of the last 2 minutes (CarData), at least 20 and at most
@@ -62,7 +62,6 @@ static bool g_carFailed = false;
 #define CAR_STALE_S 10                    /* CarData writes at least every 2 s */
 #define CAR_READ_US 100000ULL
 #define CAR_SLOW_US 250000ULL             /* place, move */
-#define CAR_SAMPLE_US 500000ULL
 #define CAR_WAIT_US 30000000ULL           /* "--" this long, then left out */
 #define CAR_SWEEP_US 1500000ULL
 #define CAR_PEAK_US 4000000ULL
@@ -92,11 +91,12 @@ static const CarPlace kCarPlaces[] = {
 struct CarValues { int kind, value, full, fuel, fuelUnit, altitude; };
 static const CarValues kCarNothing = { 0, CAR_NONE, CAR_NONE, CAR_NONE, 0, CAR_NONE };
 static const CarValues kCarSample = { CAR_NOW, 58, 200, 74, 0, 185 };
+static PictureListener g_carListener("car data", &g_carOn);   /* day or night: picture.h */
 static CarValues g_car = { 0, CAR_NONE, CAR_NONE, CAR_NONE, 0, CAR_NONE };
 static bool g_carHave = false, g_carMoving = false, g_carLive = false, g_carDay = false;
 static int g_carLiveGap[4] = { -1, -1, -1, -1 }, g_carLiveSize = 0;
 static int g_carWhere[7] = { -1, -1, -1, -1, -1, -1, -1 };
-static uint64_t g_carReadUs = 0, g_carSlowUs = 0, g_carSampledUs = 0;
+static uint64_t g_carReadUs = 0, g_carSlowUs = 0;
 
 /* The bar as it moves. */
 static float g_carAt = 0.0f, g_carGoal = 0.0f, g_carPeak = 0.0f, g_carGlide = 0.15f;   /* at, goal: in the value's unit */
@@ -598,7 +598,6 @@ static void car_draw(int winW, int winH, uint64_t nowUs) {
         g_carAt = g_carGoal = g_carPeak = 0.0f;
         g_carEndKind = -1;
         g_carFrameUs = g_carGoalUs = nowUs;
-        g_carSampledUs = 0;
         g_carNumberUs = 0;
         LOG("car data: shown");
     }
@@ -608,13 +607,7 @@ static void car_draw(int winW, int winH, uint64_t nowUs) {
     const bool withAlt = v.altitude != CAR_NONE || waiting;
     if (!withBar && !withFuel && !withAlt) return;
 
-    if (g_carSampledUs == 0 || nowUs - g_carSampledUs >= CAR_SAMPLE_US) {
-        g_carSampledUs = nowUs;
-        int luma = badge_map_luma(winW, winH, x, y, w, h);
-        bool day = luma < 0 ? g_carDay : g_carDay ? luma > BADGE_DARK_LUMA : luma > BADGE_LIGHT_LUMA;
-        if (day != g_carDay) LOG("car data: %s look (map brightness %d)", day ? "day" : "night", luma);
-        g_carDay = day;
-    }
+    g_carDay = picture_day();
 
     /* The bar glides to the last value, at a pace that fits how often values
      * come: about a third of the time between two of them. */
